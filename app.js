@@ -465,7 +465,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v14</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v15</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -836,12 +836,18 @@ function delZoneDb(id){if(live())qWrite('zones/'+id,()=>S.db.doc('zones/'+id).de
 let zd=null;const zptrs=new Map();let zpinch=null;
 function zpt(ev){const svg=$('#zsvg');const r=svg.getBoundingClientRect(),b=zvb();return{x:b.x+(ev.clientX-r.left)*b.w/r.width,y:b.y+(ev.clientY-r.top)*b.h/r.height,k:b.w/r.width}}
 // Ребро зоны прилипает к границам предметов (только мебель), которые лежат на пути ребра.
-function zObjSnap(dir,v,box,self){const [x0,y0,x1,y1]=box,H=dir==='e'||dir==='w',cand=[];
+function zObjSnap(dir,v,box,self){const [x0,y0,x1,y1]=box,H=dir==='e'||dir==='w',L=[];
  getZones().forEach(q=>{if(q.id===self.id||zt(q)!=='furn')return;const b=zBox(q);
-  const lo=H?b[1]:b[0],hi=H?b[3]:b[2],a0=H?y0:x0,a1=H?y1:x1,ov=Math.min(hi,a1)-Math.max(lo,a0);
-  if(ov<(hi-lo)*0.5)return; // предмет должен реально лежать в полосе зоны
-  (H?[b[0],b[2]]:[b[1],b[3]]).forEach(c=>cand.push(c))});
- if(!cand.length)return Math.round(v/5)*5;let best=cand[0];cand.forEach(c=>{if(Math.abs(c-v)<Math.abs(best-v))best=c});return best}
+  const plo=H?b[1]:b[0],phi=H?b[3]:b[2],a0=H?y0:x0,a1=H?y1:x1,ov=Math.min(phi,a1)-Math.max(plo,a0);
+  if(ov<(phi-plo)*0.5)return; // предмет реально лежит в полосе зоны
+  L.push(H?[b[0],b[2]]:[b[1],b[3]])});
+ const all=[];L.forEach(r=>{all.push(r[0],r[1])});
+ // допустимо только ребро, которое НЕ режет ни один предмет в полосе
+ const ok=all.filter(c=>!L.some(r=>r[0]+3<c&&c<r[1]-3));
+ const pool=ok.length?ok:all;if(!pool.length)return Math.round(v/5)*5;
+ let best=pool[0];pool.forEach(c=>{if(Math.abs(c-v)<Math.abs(best-v))best=c});return best}
+function zSettle(z){let[x0,y0,x1,y1]=zBox(z);const b=[x0,y0,x1,y1];
+ b[1]=zObjSnap('n',b[1],b,z);b[3]=Math.max(zObjSnap('s',b[3],b,z),b[1]+40);b[0]=zObjSnap('w',b[0],b,z);b[2]=Math.max(zObjSnap('e',b[2],b,z),b[0]+40);return b}
 const ZCUR={},ZTW={};
 function zTween(z,tgt,done){if(ZTW[z.id])cancelAnimationFrame(ZTW[z.id]);
  const step=()=>{const c=ZCUR[z.id]||zBox(z);let fin=true;const n=c.map((v,i)=>{const dv=tgt[i]-v;if(Math.abs(dv)<0.6)return tgt[i];fin=false;return v+dv*0.3});
@@ -904,6 +910,7 @@ function zUp(e){
   if(p){S.ui.zSel=S.ui.zSel===p.id?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();S.arm=null;return}
  if(d.mode==='edge'&&d.moved&&d.tgt){zTween(d.z,d.tgt,()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
+ if(d.mode==='move'&&d.moved&&isZone(d.z)){zTween(d.z,zSettle(d.z),()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
  if(d.mode==='move'||d.mode==='edge'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}
 document.addEventListener('pointerup',zUp);document.addEventListener('pointercancel',zUp);
 document.addEventListener('wheel',e=>{const svg=e.target.closest&&e.target.closest('#zsvg');if(!svg)return;e.preventDefault();

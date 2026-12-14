@@ -421,7 +421,7 @@ function viewLock(){
  const demoBtn='<button class="btn ghost" data-act="demo" data-v="1">Посмотреть пример</button>';
  if(S.err==='nodb'){title='Нет связи с сервисом';sub='Не загрузился модуль Firebase. Проверьте интернет и обновите страницу.';body=demoBtn}
  else if(S.err==='dberr'){title='База недоступна';sub='Не получилось подключиться к данным. Обновите страницу позже.'+(DIAG.length?'<br><small>'+esc(DIAG.join(' | '))+'</small>':'');body='<button class="btn" data-act="reload">Обновить</button>'+demoBtn}
- else if(!S.authReady){title='Загрузка…';body=demoBtn}
+ else if(!S.authReady){title='Загрузка…';sub='Подключаемся к входу. Если дольше 10 секунд, обновите страницу.'+(DIAG.length?'<br><small>'+esc(DIAG.join(' | '))+'</small>':'');body=demoBtn}
  else{title='Вход';sub='Войдите по почте и паролю. Данные общие для вас и директора.';
   body='<form class="lf" id="lform" autocomplete="on"><input id="lemail" type="email" inputmode="email" autocomplete="username" placeholder="Почта" aria-label="Почта" autocapitalize="off">'+
    '<input id="lpass" type="password" autocomplete="current-password" placeholder="Пароль" aria-label="Пароль">'+
@@ -429,7 +429,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v3</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';

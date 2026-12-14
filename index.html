@@ -244,6 +244,18 @@ html{background:var(--bg)}
 .zplan-prev::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);animation:zshine 2.8s ease-in-out infinite}
 @keyframes zshine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.zbadge,.zbadge .pulse,.zants,.zp.hot,.zplan-prev::after,.ztok.on .ztav{animation:none}}
+
+.zleg{position:absolute;left:8px;bottom:8px;display:flex;gap:4px;flex-wrap:wrap;z-index:4;max-width:calc(100% - 70px);pointer-events:none}
+.zleg span{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:99px;background:rgba(15,19,26,.62);color:#fff;font-size:10px;line-height:1.5;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.zleg i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.zgrp{padding:10px 0;border-top:1px solid var(--line)}.zgrp:first-of-type{border-top:0}
+.zgh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.zgh .muted{margin-left:auto}
+.zobjs{display:flex;flex-wrap:wrap;gap:6px}
+.zo{padding:6px 11px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c) 50%,var(--line));background:color-mix(in srgb,var(--c) 12%,var(--surface));font-size:13px}
+.zo.on{background:var(--c);color:#fff}
+.zbrush{border-color:var(--c);box-shadow:0 8px 26px -12px var(--c)}
+.ztok.brush{transform:translateY(-3px);box-shadow:0 10px 26px -8px var(--c);border-width:2px;border-color:var(--c)}
+.ztok.brush .ztav{animation:ztavp 1.2s ease-out infinite}
 </style>
 </head>
 <body>
@@ -252,7 +264,7 @@ html{background:var(--bg)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="firebase-config.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

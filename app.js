@@ -465,7 +465,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v17</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v18</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -553,7 +553,15 @@ function ch(a,t){
      im.onerror=()=>toast('Не удалось прочитать картинку');im.src=fr.result};fr.readAsDataURL(f);return}}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(t&&$('#app')&&$('#app').contains(t)&&!t.disabled)act(t.dataset.act,t)});
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(t)ch(t.dataset.ch,t)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-ch]')){e.target.blur()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-ch]')){e.target.blur();return}
+ const tg=e.target;if(e.ctrlKey||e.metaKey||e.altKey)return;if(tg&&tg.matches&&tg.matches('input,textarea,select,[contenteditable]'))return;
+ if(!S.user&&!S.demo)return;const k=e.key,tabs=['home','enter','people','zones','set'];
+ if(k>='1'&&k<='5'){S.ui.tab=tabs[+k-1];if(S.ui.tab==='people')S.ui.emp=null;render();window.scrollTo(0,0);return}
+ if(S.ui.tab!=='zones')return;
+ if(k==='Escape'){if(S.ui.zPaint){S.ui.zPaint=null}else if(S.ui.zSel){S.ui.zSel=null}else if(S.ui.zEdit){S.ui.zEdit=false}else return;render();return}
+ if(k==='e'||k==='E'||k==='у'||k==='У'){S.ui.zEdit=!S.ui.zEdit;S.ui.zPaint=null;render();return}
+ if(k==='+'||k==='='){zoomBtn(1);return}if(k==='-'||k==='_'){zoomBtn(-1);return}if(k==='0'){zoomBtn(0);return}
+ if(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowUp'||k==='ArrowDown'){const v=zvb(),st=v.w*0.08;if(S.zv){S.zv.x+=k==='ArrowLeft'?-st:k==='ArrowRight'?st:0;S.zv.y+=k==='ArrowUp'?-st:k==='ArrowDown'?st:0;zclamp();zApplyView();e.preventDefault()}}});
 document.addEventListener('submit',e=>{if(e.target&&e.target.id==='lform'){e.preventDefault();doAuth('in')}});
 
 
@@ -799,10 +807,10 @@ function zPanels(){const edit=!!S.ui.zEdit;return zDock()+zInfo(edit)+zList()}
 function viewZones(){
  const zs=getZones(),edit=!!S.ui.zEdit;
  if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я нарисую на ней зоны (цветные прямоугольники) Іван, Артем, Ілля и Ян и разложу по ним объекты: столы, острова, стойки, колонны.</p><button class="btn" data-act="zPreset">Загрузить зоны и объекты с планограммы</button></div>'}
- let h='<div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button></div></div>';
+ let h='<div class="zlayout"><div class="zmain"><div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button></div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button><button data-act="zImg" aria-label="Показать исходную картинку" class="'+(zImgOn()?'on':'')+'">▦</button></div></div>';
  if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zInt">'+(S.ui.zInt?'Интерьер: правится':'Править интерьер')+'</button>'+(S.ui.zInt?'<button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zAdd" data-t="wall">+ Стена</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button>':'')+'</div>';
- return h+'<div id="zpanels">'+zPanels()+'</div>'}
+ return h+'<div class="kbd">Клавиши: E — править, Esc — отмена, + − 0 — масштаб, стрелки — двигать карту, 1–5 — разделы. Колесо мыши — масштаб.</div></div><div class="zside"><div id="zpanels">'+zPanels()+'</div></div></div>'}
 function zLegend(){return getEmps().map(e=>'<span><i style="background:'+empColor(e.id)+'"></i>'+esc(e.name)+'</span>').join('')}
 function zRefresh(){ // обновить без перерисовки страницы (сохраняет плавную смену цвета)
  const svg=$('#zsvg');if(!svg||S.ui.tab!=='zones'){return false}

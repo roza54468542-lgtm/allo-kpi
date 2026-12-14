@@ -264,6 +264,22 @@ html{background:var(--bg)}
 .zlab{fill:#1d1d1b;pointer-events:none;font-weight:500}
 .zplan:not(.edit) .zstatic{pointer-events:none}
 .ztools button.on{background:var(--accent);border-color:var(--accent)}
+
+/* ===== ПК ===== */
+.zlayout{display:grid;gap:14px;min-width:0}.zmain,.zside{min-width:0;display:grid;gap:14px;align-content:start}
+#zsvg{cursor:grab}#zsvg:active{cursor:grabbing}
+.zg:not(.zstatic){cursor:pointer}.zplan.edit .zg:not(.zstatic){cursor:move}
+[data-e=n],[data-e=s]{cursor:ns-resize}[data-e=e],[data-e=w]{cursor:ew-resize}[data-e=nw],[data-e=se]{cursor:nwse-resize}[data-e=ne],[data-e=sw]{cursor:nesw-resize}
+@media (hover:hover){.zg:not(.zstatic):hover .zp{filter:brightness(1.12)}.ztok:hover{border-color:var(--c)}.ztools button:hover{filter:brightness(1.15)}.card .btn:hover{filter:brightness(1.06)}}
+@media (min-width:1100px){
+ .wrap{max-width:1360px}
+ .zlayout{grid-template-columns:minmax(0,1fr) 380px;align-items:start}
+ .zside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:thin}
+ .zdock{flex-wrap:wrap;overflow:visible}.ztok{flex:1 1 calc(50% - 10px)}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+}
+@media (min-width:1500px){.wrap{max-width:1560px}.zlayout{grid-template-columns:minmax(0,1fr) 440px}}
+.kbd{display:none}@media (hover:hover) and (min-width:1100px){.kbd{display:block;color:var(--muted);font-size:12px;padding:2px 4px}}
 </style>
 </head>
 <body>
@@ -272,7 +288,7 @@ html{background:var(--bg)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="firebase-config.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

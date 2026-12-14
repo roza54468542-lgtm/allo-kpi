@@ -177,17 +177,31 @@ const AUTH_ERR={'auth/invalid-email':'Неверный адрес почты.','
  'auth/email-already-in-use':'Такая почта уже зарегистрирована. Нажмите «Войти».','auth/invalid-credential':'Неверная почта или пароль.','auth/wrong-password':'Неверная почта или пароль.',
  'auth/user-not-found':'Такого аккаунта нет. Нажмите «Создать аккаунт».','auth/too-many-requests':'Слишком много попыток. Подождите и повторите.','auth/network-request-failed':'Нет интернета.',
  'auth/operation-not-allowed':'Регистрация отключена. Попросите владельца добавить вашу почту.','auth/admin-restricted-operation':'Регистрация отключена. Попросите владельца добавить вашу почту.'};
+const REST_ERR={EMAIL_NOT_FOUND:'Такого аккаунта нет. Нажмите «Создать аккаунт».',INVALID_PASSWORD:'Неверная почта или пароль.',INVALID_LOGIN_CREDENTIALS:'Неверная почта или пароль.',EMAIL_EXISTS:'Такая почта уже зарегистрирована. Нажмите «Войти».',
+ INVALID_EMAIL:'Неверный адрес почты.',OPERATION_NOT_ALLOWED:'Вход по почте выключен в Firebase. Напишите разработчику.',USER_DISABLED:'Аккаунт отключён.',TOO_MANY_ATTEMPTS_TRY_LATER:'Слишком много попыток. Подождите и повторите.'};
+async function restAuth(kind,email,pass){
+ const c=new AbortController();const t=setTimeout(()=>c.abort(),9000);
+ try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/'+(kind==='up'?'accounts:signUp':'accounts:signInWithPassword')+'?key='+window.FIREBASE_CONFIG.apiKey,
+   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,returnSecureToken:true}),signal:c.signal});
+  clearTimeout(t);const j=await r.json().catch(()=>({}));if(r.ok)return 'ok';const m=String((j.error&&j.error.message)||('HTTP '+r.status));return m.split(' ')[0]}
+ catch(e){clearTimeout(t);return 'NO_RESPONSE'}}
+const withTimeout=(p,ms)=>{let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej({code:'timeout'}),ms)})]).finally(()=>clearTimeout(t))};
 async function doAuth(kind){
  const email=($('#lemail')&&$('#lemail').value||'').trim(),pass=$('#lpass')&&$('#lpass').value||'';
  if(!email||!pass){S.lerr='Введите почту и пароль.';render();return}
  S.authBusy=true;S.lerr='';render();
- let tmo;
- try{const A=firebase.auth();const call=kind==='up'?A.createUserWithEmailAndPassword(email,pass):A.signInWithEmailAndPassword(email,pass);
-  await Promise.race([call,new Promise((_,rej)=>{tmo=setTimeout(()=>rej({code:'timeout'}),15000)})]);clearTimeout(tmo)}
- catch(e){clearTimeout(tmo);
-  if(e&&e.code==='timeout'){S.lerr='Сервер входа не отвечает. Проверяю связь…';S.authBusy=false;render();
-   netProbe().then(r=>{S.lerr='Сервер входа не отвечает. '+r;render()});return}
-  S.lerr=AUTH_ERR[e&&e.code]||('Ошибка входа'+(e&&e.code?' ('+e.code+')':''));S.authBusy=false;render()}}
+ const A=firebase.auth();const run=k=>k==='up'?A.createUserWithEmailAndPassword(email,pass):A.signInWithEmailAndPassword(email,pass);
+ try{await withTimeout(run(kind),12000);return}
+ catch(e){
+  if(!(e&&e.code==='timeout')){S.lerr=AUTH_ERR[e&&e.code]||('Ошибка входа'+(e&&e.code?' ('+e.code+')':''));S.authBusy=false;render();return}}
+ diag('auth','sdk-timeout');
+ const r=await restAuth(kind,email,pass);
+ if(r!=='ok'){S.authBusy=false;
+  S.lerr=r==='NO_RESPONSE'?'Нет связи с сервером входа Google. Отключите VPN и блокировщик рекламы или смените сеть.':(REST_ERR[r]||('Сервер входа ответил: '+r));render();return}
+ // сервер принял, но встроенный вход зависает: пробуем без сохранения входа в браузере
+ try{await withTimeout(A.setPersistence(firebase.auth.Auth.Persistence.NONE),5000)}catch(e){diag('persist',e&&e.code)}
+ try{await withTimeout(run('in'),12000);return}
+ catch(e){S.authBusy=false;S.lerr='Сервер принял пароль, но вход не завершился'+(e&&e.code?' ('+e.code+')':'')+'. '+(DIAG.length?'['+DIAG.join(' | ')+']':'');render()}}
 async function netProbe(){
  const one=async(n,u,o)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);try{const r=await fetch(u,Object.assign({signal:c.signal},o||{}));clearTimeout(t);return n+': ответ '+r.status}catch(e){clearTimeout(t);return n+': нет связи'}};
  const k=(window.FIREBASE_CONFIG||{}).apiKey;
@@ -449,7 +463,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v6</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v7</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';

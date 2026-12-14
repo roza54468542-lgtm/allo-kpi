@@ -184,10 +184,13 @@ async function doAuth(kind){
 async function resetPass(){const email=($('#lemail')&&$('#lemail').value||'').trim();if(!email){S.lerr='Введите почту, и мы отправим письмо для сброса пароля.';render();return}
  try{await firebase.auth().sendPasswordResetEmail(email);S.lerr='Письмо для сброса пароля отправлено.'}catch(e){S.lerr=AUTH_ERR[e&&e.code]||'Не удалось отправить письмо.'}render()}
 let started=false;
+const DIAG=[];function diag(w,e){try{DIAG.push(w+': '+((e&&(e.code||e.message))||e));if(DIAG.length>4)DIAG.shift()}catch(x){}}
+window.addEventListener('error',e=>diag('js',e.message));window.addEventListener('unhandledrejection',e=>diag('promise',e.reason));
 function startAuth(){
  if(!window.firebase||!window.FIREBASE_CONFIG){S.err='nodb';S.authReady=true;render();return}
- try{firebase.initializeApp(window.FIREBASE_CONFIG);FS=firebase.firestore();try{FS.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}}
- catch(e){S.err='dberr';S.authReady=true;render();return}
+ try{firebase.initializeApp(window.FIREBASE_CONFIG);FS=firebase.firestore();try{FS.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){diag('settings',e)}}
+ catch(e){diag('init',e);S.err='dberr';S.authReady=true;render();return}
+ setTimeout(()=>{if(!S.authReady){S.authReady=true;S.lerr='Вход отвечает слишком долго. Проверьте интернет, отключите VPN или блокировщик рекламы и обновите страницу.';render()}},8000);
  firebase.auth().onAuthStateChanged(u=>{S.authReady=true;S.authBusy=false;
   if(u){S.user=u;S.unlocked=true;S.lerr='';if(!started){started=true;initDb(makeDb())}render()}
   else{if(started){location.reload();return}S.user=null;S.unlocked=false;render()}})}
@@ -204,7 +207,7 @@ async function initDb(db){
  S.db=db;
  if(!db){S.err='nodb';render();return}
  const timer=setTimeout(()=>{if(!allLoaded()){S.err='slow';rr()}},10000);
- const fail=e=>{clearTimeout(timer);S.err='dberr';rr()};
+ const fail=e=>{clearTimeout(timer);diag('db',e);S.err='dberr';rr()};
  const done=k=>{S.loaded[k]=true;if(allLoaded()){clearTimeout(timer);if(S.err==='slow')S.err=null;seedIfEmpty()}
   if(!S.unlocked||k!=='cfg'||true)rr()};
  db.doc('app/config').onSnapshot(s=>{S.cfg=s.exists?Object.assign({},s.data()):{};done('cfg')},fail);
@@ -417,7 +420,7 @@ function viewLock(){
  let title,sub='',body='';
  const demoBtn='<button class="btn ghost" data-act="demo" data-v="1">Посмотреть пример</button>';
  if(S.err==='nodb'){title='Нет связи с сервисом';sub='Не загрузился модуль Firebase. Проверьте интернет и обновите страницу.';body=demoBtn}
- else if(S.err==='dberr'){title='База недоступна';sub='Не получилось подключиться к данным. Обновите страницу позже.';body=demoBtn}
+ else if(S.err==='dberr'){title='База недоступна';sub='Не получилось подключиться к данным. Обновите страницу позже.'+(DIAG.length?'<br><small>'+esc(DIAG.join(' | '))+'</small>':'');body='<button class="btn" data-act="reload">Обновить</button>'+demoBtn}
  else if(!S.authReady){title='Загрузка…';body=demoBtn}
  else{title='Вход';sub='Войдите по почте и паролю. Данные общие для вас и директора.';
   body='<form class="lf" id="lform" autocomplete="on"><input id="lemail" type="email" inputmode="email" autocomplete="username" placeholder="Почта" aria-label="Почта" autocapitalize="off">'+
@@ -445,6 +448,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.active
 function act(a,t){
  const d=t.dataset;
  switch(a){
+  case 'reload':location.reload();return;
   case 'signin':doAuth('in');return;
   case 'signup':doAuth('up');return;
   case 'reset':resetPass();return;
@@ -561,5 +565,5 @@ async function pdfStore(){
 /* ================= boot ================= */
 render();
 startAuth();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}
 })();

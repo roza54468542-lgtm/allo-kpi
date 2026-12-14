@@ -54,7 +54,7 @@ small,.muted{color:var(--muted)}
 .ib{min-width:42px;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:inline-grid;place-items:center;padding:0 10px;font-size:18px;line-height:1}
 .ib:hover{background:var(--surface-2)}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
-  display:grid;grid-template-columns:repeat(4,1fr);gap:2px;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
   padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .tabs button{border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 4px;border-radius:12px;font-size:12px;font-weight:500;color:var(--muted)}
 .tabs button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -184,6 +184,16 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .lf .err{min-height:1.2em;text-align:center}
 .lnk{background:none;border:0;color:var(--accent);padding:8px;text-decoration:underline}
 html{background:var(--bg)}
+
+.zplan{width:100%;height:auto;display:block;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-family:inherit}
+.zplan.edit{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.zplan text{pointer-events:none}
+.zdot{width:14px;height:14px;border-radius:5px;flex:none;display:inline-block;align-self:flex-start;margin-top:3px}
+.zsw{display:flex;gap:10px;flex-wrap:wrap}
+.zc{width:38px;height:38px;border-radius:12px;border:3px solid transparent;box-shadow:0 0 0 1px var(--line)}
+.zc.on{border-color:var(--fg)}
+.zsts{display:grid;gap:8px;margin-top:12px}
+.zst{display:flex;align-items:center;gap:10px}.zst span{flex:1}.zst b{min-width:28px;text-align:center}
 </style>
 </head>
 <body>
@@ -192,7 +202,7 @@ html{background:var(--bg)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="firebase-config.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

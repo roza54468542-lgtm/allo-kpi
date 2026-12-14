@@ -65,9 +65,9 @@ const DEF_KPIS=[
  {id:'vuso',name:'Страховка ВУСО',group:'Страхование',kind:'sum'}];
 const NOW0=new Date();
 const S={db:null,dl:null,err:null,loaded:{cfg:false,emps:false,kpis:false,plans:false,entries:false},
- cfg:{},emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
+ cfg:{},zones:[],emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
  unlocked:false,buf:'',lstep:'enter',first:'',lerr:'',remember:true,arm:null,dirty:false,user:null,authReady:false,authBusy:false,
- ui:{tab:'home',mode:'month',ym:ymOf(NOW0),date:dstr(NOW0),emp:null,eEmp:null,chip:null,set:'staff',planYm:ymOf(NOW0),planScope:'store',pinMsg:''},
+ ui:{zEdit:false,zSel:null,tab:'home',mode:'month',ym:ymOf(NOW0),date:dstr(NOW0),emp:null,eEmp:null,chip:null,set:'staff',planYm:ymOf(NOW0),planScope:'store',pinMsg:''},
  skin:ls.get('akpi-skin')||'auto'};
 applySkin(S.skin);
 const D=()=>S.demo?S.demoData:S;
@@ -130,6 +130,8 @@ function saveCfg(patch){const t=S.demo?S.demoData.cfg:S.cfg;Object.assign(t,patc
 function saveEmp(e){if(live()){const b=clone(e);delete b.id;qWrite('employees/'+e.id,()=>S.db.doc('employees/'+e.id).set(b))}}
 function delEmpDb(id){if(live())qWrite('employees/'+id,()=>S.db.doc('employees/'+id).delete())}
 function saveKpi(k){if(live()){const b=clone(k);delete b.id;qWrite('kpis/'+k.id,()=>S.db.doc('kpis/'+k.id).set(b))}}
+function saveZone(z){const dd=D();if(S.demo){return}if(live()){const b=clone(z);delete b.id;qWrite('zones/'+z.id,()=>S.db.doc('zones/'+z.id).set(b))}}
+function delZoneDb(id){if(live())qWrite('zones/'+id,()=>S.db.doc('zones/'+id).delete())}
 function delKpiDb(id){if(live())qWrite('kpis/'+id,()=>S.db.doc('kpis/'+id).delete())}
 const planTimers={},planPend={};
 function setPlan(ym,scope,kid,f,val){
@@ -216,6 +218,7 @@ async function initDb(db){
  db.collection('plans').onSnapshot(q=>{const m={},sv={};q.docs.forEach(d=>{m[d.id]=d.data();sv[d.id]=1});
   for(const ym in planPend)if(planPend[ym]&&S.plans[ym])m[ym]=clone(S.plans[ym]);
   S.plans=m;S.srvPlans=sv;done('plans')},fail);
+ db.collection('zones').onSnapshot(q=>{if(zd)return;S.zones=q.docs.map(d=>Object.assign({id:d.id},d.data()));rr()},e=>diag('zones',e));
  const start=addMonth(ymOf(new Date()),-7);
  db.collection('entries').where('month','>=',start).onSnapshot(q=>{const m={},sv={};
   q.docs.forEach(d=>{m[d.id]=d.data();sv[d.id]=1});
@@ -240,13 +243,15 @@ function buildDemo(){
    else{const mean0=MP[k.id]*0.9/30*fac[i]*(0.9+rnd()*0.35);v[k.id]=Math.max(0,Math.round(mean0*(0.2+rnd()*1.8)))}});
    entries[ds+'_'+e.id]={d:ds,e:e.id,month:ds.slice(0,7),v}});
   ds=addDay(ds,1)}
- return{emps,kpis,plans,entries,cfg:{storeName:'Демо'}}}
+ const zones=[{id:'dz0',name:'Касса',x:0,y:0,w:12,h:3,color:5,emps:['de3']},{id:'dz1',name:'Телефоны',x:0,y:4,w:5,h:6,color:0,emps:['de0']},{id:'dz2',name:'Остров',x:6,y:5,w:6,h:3,color:1,emps:['de1','de2']}];
+ return{emps,kpis,plans,entries,zones,cfg:{storeName:'Демо'}}}
 
 /* ================= small ui parts ================= */
 const ICON={
  home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  enter:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c3 .2 5 2.2 5 5.8"/>',
+ zones:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
  set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
 const svgI=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[n]+'</svg>';
 function avatar(e,size){const s=size||40;const st='width:'+s+'px;height:'+s+'px;font-size:'+Math.round(s*0.36)+'px';
@@ -429,17 +434,17 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v3</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v4</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
  return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти">⏻</button></div></header>'+
-  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'}
+  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('zones','Зал')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'}
 function render(){
  const app=$('#app');if(!app)return;
  let html;
  if(!S.unlocked&&!S.demo)html=viewLock();
- else{const t=S.ui.tab;html=shell(t==='home'?viewHome():t==='enter'?viewEnter():t==='people'?viewPeople():viewSettings())}
+ else{const t=S.ui.tab;html=shell(t==='home'?viewHome():t==='enter'?viewEnter():t==='people'?viewPeople():t==='zones'?viewZones():viewSettings())}
  const y=window.scrollY;app.innerHTML=html;if(S._keep){window.scrollTo(0,y)}S._keep=false;S.dirty=false}
 function rr(){const a=document.activeElement;if(a&&a.matches&&a.matches('#app input,#app select')){S.dirty=true;return}S._keep=true;render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(S.dirty&&!(a&&a.matches&&a.matches('input,select'))){S._keep=true;render()}},60));
@@ -477,6 +482,15 @@ function act(a,t){
    S.arm=null;const dd=D();dd.kpis=dd.kpis.filter(k=>k.id!==d.id);if(S.demo)S.demoData=dd;else S.kpis=dd.kpis;delKpiDb(d.id);S._keep=true;render();return}
   case 'pym':S.ui.planYm=addMonth(S.ui.planYm,+d.d);render();return;
   case 'pscope':S.ui.planScope=d.v;render();return;
+  case 'zEdit':S.ui.zEdit=!S.ui.zEdit;S.ui.zSel=null;S.arm=null;render();return;
+  case 'zAdd':zAdd();return;
+  case 'zColor':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;z.color=+d.v;saveZone(z);S._keep=true;render();return}
+  case 'zEmp':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;const a2=z.emps||(z.emps=[]);const i=a2.indexOf(d.id);if(i<0)a2.push(d.id);else a2.splice(i,1);saveZone(z);S._keep=true;render();return}
+  case 'zDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;const key='zdel'+z.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;rr()}},3000);return}
+   S.arm=null;const dd=D();dd.zones=(dd.zones||[]).filter(q=>q.id!==z.id);if(!S.demo)S.zones=dd.zones;delZoneDb(z.id);S.ui.zSel=null;S._keep=true;render();return}
+  case 'zdim':{const dm=zdims(),zs=getZones();const mxx=zs.reduce((a,z)=>Math.max(a,z.x+z.w),4),myy=zs.reduce((a,z)=>Math.max(a,z.y+z.h),4);
+   const cur=d.k==='zc'?dm.cols:dm.rows,min=d.k==='zc'?mxx:myy;const nv=Math.max(min,Math.min(30,cur+(+d.d)));if(nv!==cur){const o={};o[d.k]=nv;saveCfg(o)}S._keep=true;render();return}
+  case 'pdfZones':pdfZones();return;
   case 'pdfEmp':pdfEmp(d.id);return;
   case 'pdfStore':pdfStore();return}}
 function ch(a,t){
@@ -490,6 +504,7 @@ function ch(a,t){
   case 'kName':case 'kGroup':case 'kKind':{const k=D().kpis.find(x=>x.id===d.id);if(!k)return;
    if(a==='kName'){const n=t.value.trim();if(!n)return;k.name=n}else if(a==='kGroup')k.group=t.value.trim()||'Показатели';else k.kind=t.value==='ratio'?'ratio':'sum';
    saveKpi(k);toast('Сохранено');return}
+  case 'zName':{const z=getZones().find(q=>q.id===d.id);if(!z)return;z.name=t.value.trim()||'Зона';saveZone(z);S._keep=true;render();return}
   case 'storeName':{const n=t.value.trim()||'Алло';saveCfg({storeName:n});toast('Сохранено');return}
   case 'avatar':{const f=t.files&&t.files[0];if(!f)return;const e=D().emps.find(x=>x.id===d.id);if(!e)return;
    const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
@@ -499,6 +514,94 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(t)ch(t.dataset.ch,t)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-ch]')){e.target.blur()}});
 document.addEventListener('submit',e=>{if(e.target&&e.target.id==='lform'){e.preventDefault();doAuth('in')}});
+
+
+/* ================= zones (constructor) ================= */
+const ZPAL=['#d9520a','#0b6fb8','#23863a','#8a4bd6','#c2386b','#0a9aa4','#b8860b','#6b7480'];
+const ZU=60;
+const getZones=()=>(D().zones||[]).slice().sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+const zdims=()=>{const c=D().cfg||{};return{cols:Math.max(4,Math.min(30,+c.zc||12)),rows:Math.max(4,Math.min(30,+c.zr||16))}};
+const zEmpName=id=>{const e=getEmps().find(x=>x.id===id);return e?e.name:null};
+const zNames=z=>(z.emps||[]).map(zEmpName).filter(Boolean);
+const zCol=z=>ZPAL[(+z.color||0)%ZPAL.length];
+function zoneSvgInner(edit){
+ const d=zdims(),W=d.cols*ZU,H=d.rows*ZU;let s='';
+ if(edit){for(let i=1;i<d.cols;i++)s+='<line x1="'+i*ZU+'" x2="'+i*ZU+'" y1="0" y2="'+H+'" stroke="var(--line)" stroke-width="1.5"/>';
+  for(let j=1;j<d.rows;j++)s+='<line y1="'+j*ZU+'" y2="'+j*ZU+'" x1="0" x2="'+W+'" stroke="var(--line)" stroke-width="1.5"/>'}
+ getZones().forEach(z=>{
+  const x=z.x*ZU,y=z.y*ZU,w=z.w*ZU,h=z.h*ZU,col=zCol(z),sel=edit&&S.ui.zSel===z.id,nm=z.name||'Зона';
+  const fs=Math.max(20,Math.min(30,(w-16)/Math.max(5,nm.length)*1.9)),f2=Math.round(fs*0.85);
+  s+='<g data-z="'+esc(z.id)+'"><clipPath id="zc'+esc(z.id)+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10"/></clipPath>'+
+   '<rect x="'+(x+2)+'" y="'+(y+2)+'" width="'+(w-4)+'" height="'+(h-4)+'" rx="10" fill="'+col+'" fill-opacity="'+(sel?'.38':'.24')+'" stroke="'+col+'" stroke-width="'+(sel?6:3)+'"/>'+
+   '<g clip-path="url(#zc'+esc(z.id)+')"><text x="'+(x+12)+'" y="'+(y+fs+8)+'" font-size="'+fs+'" font-weight="700" fill="var(--fg)">'+esc(nm)+'</text>'+
+   zNames(z).map((n,i)=>'<text x="'+(x+12)+'" y="'+(y+fs+8+(i+1)*(f2+8))+'" font-size="'+f2+'" fill="var(--fg)">'+esc(n)+'</text>').join('')+'</g>'+
+   (sel?'<circle data-h="1" cx="'+(x+w-16)+'" cy="'+(y+h-16)+'" r="30" fill="transparent"/><circle data-h="1" cx="'+(x+w-16)+'" cy="'+(y+h-16)+'" r="14" fill="'+col+'" stroke="var(--surface)" stroke-width="3"/>':'')+'</g>'});
+ return s}
+function zoneSvg(edit){const d=zdims();
+ return '<svg id="zsvg" class="zplan'+(edit?' edit':'')+'" viewBox="0 0 '+d.cols*ZU+' '+d.rows*ZU+'" role="img" aria-label="План зала">'+zoneSvgInner(edit)+'</svg>'}
+function viewZones(){
+ const zs=getZones(),em=getEmps(),edit=!!S.ui.zEdit;
+ let h='<div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Редактировать')+'</button>'+(zs.length?'<button class="btn ghost" data-act="pdfZones">PDF</button>':'')+'</div></div>';
+ if(!zs.length&&!edit)return h+'<div class="card">'+emptyState('Здесь будет план зала с зонами ответственности: кто за какой участок отвечает.','<button class="btn" data-act="zEdit">Создать зоны</button>')+'</div>';
+ h+='<div class="card">'+zoneSvg(edit)+(edit?'<p class="muted" style="margin:8px 0 0">Тяни зону пальцем, чтобы переместить. Потяни за кружок в углу выбранной зоны, чтобы изменить размер.</p>':'')+'</div>';
+ if(edit){
+  const d=zdims();const mx=zs.reduce((a,z)=>Math.max(a,z.x+z.w),4),my=zs.reduce((a,z)=>Math.max(a,z.y+z.h),4);
+  const stp=(k,v,mn,mx2,l)=>'<div class="zst"><span>'+l+'</span><button class="ib" data-act="zdim" data-k="'+k+'" data-d="-1"'+(v<=mn?' disabled':'')+' aria-label="Меньше">−</button><b>'+v+'</b><button class="ib" data-act="zdim" data-k="'+k+'" data-d="1"'+(v>=mx2?' disabled':'')+' aria-label="Больше">+</button></div>';
+  h+='<div class="card"><div class="row-gap"><button class="btn" data-act="zAdd">+ Добавить зону</button></div><div class="zsts">'+stp('zc',d.cols,mx,30,'Ширина зала')+stp('zr',d.rows,my,30,'Длина зала')+'</div></div>';
+  const z=zs.find(q=>q.id===S.ui.zSel);
+  if(z){h+='<div class="card"><h3>Зона</h3><div class="srow"><input class="grow" value="'+esc(z.name||'')+'" data-ch="zName" data-id="'+esc(z.id)+'" placeholder="Название, например «Центральный остров»" aria-label="Название зоны"></div>'+
+   '<p class="muted" style="margin:8px 0 6px">Цвет</p><div class="zsw">'+ZPAL.map((c,i)=>'<button class="zc'+((+z.color||0)===i?' on':'')+'" style="background:'+c+'" data-act="zColor" data-v="'+i+'" aria-label="Цвет '+(i+1)+'"></button>').join('')+'</div>'+
+   '<p class="muted" style="margin:12px 0 6px">Кто отвечает</p><div class="chips">'+(em.length?em.map(e=>'<button class="chip'+((z.emps||[]).includes(e.id)?' on':'')+'" data-act="zEmp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button>').join(''):'<span class="muted">Сначала добавь сотрудников в настройках.</span>')+'</div>'+
+   '<div class="row-gap" style="margin-top:14px"><button class="btn '+(S.arm==='zdel'+z.id?'danger':'ghost')+'" data-act="zDel">'+(S.arm==='zdel'+z.id?'Точно удалить':'Удалить зону')+'</button></div></div>'}
+  else if(zs.length)h+='<div class="note">Нажми на зону на плане, чтобы изменить название, цвет и сотрудников.</div>'}
+ else{
+  h+='<div class="card"><h3>Кто где</h3>'+zs.map(z=>'<div class="srow"><i class="zdot" style="background:'+zCol(z)+'"></i><div class="grow"><b>'+esc(z.name||'Зона')+'</b>'+
+    '<div class="chips" style="margin-top:6px">'+((z.emps||[]).map(id=>em.find(e=>e.id===id)).filter(Boolean).map(e=>'<button class="chip" data-act="emp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')||'<span class="muted">Никто не назначен</span>')+'</div></div></div>').join('');
+  const used=new Set();zs.forEach(z=>(z.emps||[]).forEach(i=>used.add(i)));const free=em.filter(e=>!used.has(e.id));
+  if(free.length)h+='<p class="muted" style="margin:12px 0 0">Без зоны: '+free.map(e=>esc(e.name)).join(', ')+'</p>';
+  h+='</div>'}
+ return h}
+let zd=null;
+function zpt(svg,ev){const r=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal;return{x:(ev.clientX-r.left)*vb.width/r.width,y:(ev.clientY-r.top)*vb.height/r.height}}
+document.addEventListener('pointerdown',e=>{
+ const svg=e.target.closest&&e.target.closest('svg.zplan.edit');if(!svg)return;
+ const g=e.target.closest('[data-z]');
+ if(!g){if(S.ui.zSel){S.ui.zSel=null;S.arm=null;S._keep=true;render()}return}
+ const z=getZones().find(q=>q.id===g.dataset.z);if(!z)return;
+ const handle=!!e.target.closest('[data-h]')&&S.ui.zSel===z.id;
+ S.ui.zSel=z.id;const p=zpt(svg,e);
+ zd={z,svg,mode:handle?'size':'move',sx:p.x,sy:p.y,ox:z.x,oy:z.y,ow:z.w,oh:z.h,moved:false,id:e.pointerId};
+ try{svg.setPointerCapture(e.pointerId)}catch(_){}
+ e.preventDefault();svg.innerHTML=zoneSvgInner(true)});
+document.addEventListener('pointermove',e=>{
+ if(!zd||e.pointerId!==zd.id)return;const d=zdims(),p=zpt(zd.svg,e);
+ const dx=Math.round((p.x-zd.sx)/ZU),dy=Math.round((p.y-zd.sy)/ZU),z=zd.z;let ch=false;
+ if(zd.mode==='move'){const nx=Math.max(0,Math.min(d.cols-z.w,zd.ox+dx)),ny=Math.max(0,Math.min(d.rows-z.h,zd.oy+dy));if(nx!==z.x||ny!==z.y){z.x=nx;z.y=ny;ch=true}}
+ else{const nw=Math.max(1,Math.min(d.cols-z.x,zd.ow+dx)),nh=Math.max(1,Math.min(d.rows-z.y,zd.oh+dy));if(nw!==z.w||nh!==z.h){z.w=nw;z.h=nh;ch=true}}
+ if(ch){zd.moved=true;zd.svg.innerHTML=zoneSvgInner(true)}});
+function zEnd(e){if(!zd||e.pointerId!==zd.id)return;const z=zd.z,m=zd.moved;zd=null;if(m)saveZone(z);S.arm=null;S._keep=true;render()}
+document.addEventListener('pointerup',zEnd);document.addEventListener('pointercancel',zEnd);
+function zAdd(){const dd=D(),d=zdims();dd.zones=dd.zones||[];const w=Math.min(4,d.cols),h=Math.min(3,d.rows);let px=0,py=0,found=false;
+ const hit=(x,y)=>dd.zones.some(z=>x<z.x+z.w&&x+w>z.x&&y<z.y+z.h&&y+h>z.y);
+ for(let y=0;y<=d.rows-h&&!found;y++)for(let x=0;x<=d.cols-w&&!found;x++)if(!hit(x,y)){px=x;py=y;found=true}
+ const z={id:nid('z'),name:'Зона '+(dd.zones.length+1),x:px,y:py,w,h,color:dd.zones.length%ZPAL.length,emps:[]};
+ dd.zones.push(z);if(!S.demo)S.zones=dd.zones;saveZone(z);S.ui.zSel=z.id;S._keep=true;render()}
+async function pdfZones(){
+ await fontsReady();const zs=getZones(),d=zdims();
+ const c=pdfFrame('Зоны ответственности','Расстановка на '+dLabel(dstr(new Date())),(g,W,H)=>{
+  const n=zs.length,listH=64*(n+2)+60,availH=Math.max(500,Math.min(1000,H-310-listH-120));
+  const cell=Math.min(1100/d.cols,availH/d.rows),pw=cell*d.cols,ph=cell*d.rows,ox=70+(1100-pw)/2,oy=310;
+  g.fillStyle='#f2f4f7';g.fillRect(ox,oy,pw,ph);g.strokeStyle='#d8dee6';g.lineWidth=2;g.strokeRect(ox,oy,pw,ph);
+  zs.forEach(z=>{const x=ox+z.x*cell,y=oy+z.y*cell,w=z.w*cell,h=z.h*cell,col=zCol(z);
+   g.fillStyle=col+'38';g.fillRect(x,y,w,h);g.strokeStyle=col;g.lineWidth=4;g.strokeRect(x+2,y+2,w-4,h-4);
+   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.textAlign='left';g.textBaseline='alphabetic';
+   const fs=Math.max(16,Math.min(34,cell*0.42));g.fillStyle='#14181f';g.font=F(700,fs);g.fillText(z.name||'Зона',x+10,y+fs+6);
+   g.font=F(500,Math.round(fs*0.85));zNames(z).forEach((nm,i)=>g.fillText(nm,x+10,y+fs+6+(i+1)*(fs*0.85+8)));g.restore()});
+  const rows=zs.map(z=>[{t:z.name||'Зона',b:1,c:zCol(z)},{t:zNames(z).join(', ')||'—'}]);
+  let y=drawTable(g,70,oy+ph+50,[{t:'Зона',w:380},{t:'Сотрудники',w:720}],rows);
+  const used=new Set();zs.forEach(z=>(z.emps||[]).forEach(i=>used.add(i)));const free=getEmps().filter(e=>!used.has(e.id));
+  if(free.length){g.fillStyle='#6b7480';g.font=F(500,24);g.textAlign='left';g.fillText('Без зоны: '+free.map(e=>e.name).join(', '),70,y+40)}});
+ savePdf(c,'Зоны ответственности '+dstr(new Date())+'.pdf')}
 
 /* ================= PDF ================= */
 const F=(w,s)=>w+' '+s+'px Onest, Arial, sans-serif';

@@ -65,7 +65,7 @@ const DEF_KPIS=[
  {id:'vuso',name:'Страховка ВУСО',group:'Страхование',kind:'sum'}];
 const NOW0=new Date();
 const S={db:null,dl:null,err:null,loaded:{cfg:false,emps:false,kpis:false,plans:false,entries:false},
- cfg:{},zones:[],emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
+ cfg:{},reports:{},rep:null,zones:[],emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
  unlocked:false,buf:'',lstep:'enter',first:'',lerr:'',remember:true,arm:null,dirty:false,user:null,authReady:false,authBusy:false,
  ui:{zEdit:false,zSel:null,tab:'home',mode:'month',ym:ymOf(NOW0),date:dstr(NOW0),emp:null,eEmp:null,chip:null,set:'staff',planYm:ymOf(NOW0),planScope:'store',pinMsg:''},
  skin:ls.get('akpi-skin')||'auto'};
@@ -218,6 +218,7 @@ async function initDb(db){
  db.collection('plans').onSnapshot(q=>{const m={},sv={};q.docs.forEach(d=>{m[d.id]=d.data();sv[d.id]=1});
   for(const ym in planPend)if(planPend[ym]&&S.plans[ym])m[ym]=clone(S.plans[ym]);
   S.plans=m;S.srvPlans=sv;done('plans')},fail);
+ db.collection('reports').where('month','>=',addMonth(ymOf(new Date()),-7)).onSnapshot(q=>{const m={};q.docs.forEach(d=>{m[d.id]=d.data()});S.reports=m;rr()},e=>diag('reports',e));
  db.collection('zones').onSnapshot(q=>{if(zd)return;S.zones=q.docs.map(d=>Object.assign({id:d.id},d.data()));rr()},e=>diag('zones',e));
  const start=addMonth(ymOf(new Date()),-7);
  db.collection('entries').where('month','>=',start).onSnapshot(q=>{const m={},sv={};
@@ -344,6 +345,7 @@ function viewEmp(e){
  let h='<div class="row-gap"><button class="btn ghost" data-act="back">← Все сотрудники</button></div>';
  h+='<div class="card pbar"><div class="ehead">'+avatar(e,56)+'<div><h2>'+esc(e.name)+'</h2><span class="muted">Место '+place+' из '+R.length+' · '+pc(me.score)+' плана</span></div></div>'+monthNav()+'</div>';
  h+='<div class="card"><h3>Показатели</h3>'+cs.map(x=>krow(x.k,x.c)).join('')+'</div>';
+ h+=repCard(e);
  h+='<div class="card"><h3>Последние 6 месяцев</h3>'+histSvg(e,ym)+'<p class="muted" style="margin:8px 0 0">'+(cmp==null?'Для сравнения с прошлым месяцем нужны планы и данные за оба месяца.':'К прошлому месяцу: '+(cmp>=0?'+':'−')+Math.abs(Math.round(cmp*100))+' п.п. среднего выполнения плана.')+' Текущий месяц показан по прогнозу.</p></div>';
  h+='<div class="row-gap"><button class="btn" data-act="pdfEmp" data-id="'+e.id+'"'+(S.dl?'':' disabled')+'>Скачать PDF за месяц</button>'+(S.dl?'':'<small>Сохранение файлов здесь недоступно.</small>')+'</div>';
  return h}
@@ -356,6 +358,7 @@ function krow(k,c){
   '<div><span>'+(ratio?'Прошл. мес.':'Прогноз')+'</span>'+(ratio?(c.hasPrev?fmt(c.prev):'—'):(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—'))+'</div></div></div>'}
 
 function viewEnter(){
+ if(S.rep)return viewImport();
  const em=getEmps(),kp=getKpis();
  if(!em.length||!kp.length)return '<div class="card"><h3>Ввод продаж</h3>'+emptyState('Сначала добавь сотрудников и показатели.',goSet('staff','Открыть настройки'))+'</div>';
  const date=S.ui.date;const ym=date.slice(0,7);
@@ -363,6 +366,7 @@ function viewEnter(){
  let h='<div class="card pbar"><h3>Ввод за день</h3>'+dayNav('entDate')+'</div>';
  h+='<div class="card"><div class="chips" role="group" aria-label="Сотрудник">'+em.map(e=>'<button class="chip'+(e.id===eid?' on':'')+'" data-act="eEmp" data-id="'+e.id+'">'+esc(e.name)+'</button>').join('')+'</div>';
  h+='<div style="margin-top:8px">'+kp.map(k=>enterRow(k,eid,date,ym)).join('')+'</div></div>';
+ if(!S.demo)h+='<div class="card"><h3>Отчёт из файла</h3><p class="muted" style="margin:0 0 10px">Загрузи отчёт по сотрудникам (Excel или CSV). Я найду в нём ТТ '+((storeName().match(/\d+/)||["2043"])[0])+' и заполню цифры.</p><label class="btn" style="display:inline-flex">Выбрать файл<input type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden data-ch="repFile"></label></div>';
  h+='<div class="card"><h3>Итого за день по магазину</h3><div class="grid">'+kp.map(k=>{const c=calc(k,null,'day',ym,date);return '<div><small>'+esc(k.name)+'</small><div style="font-weight:600;font-size:18px" class="num-t">'+fmt(c.fact)+(c.plan>0?' <small>из '+fmt(c.plan)+'</small>':'')+'</div></div>'}).join('')+'</div></div>';
  return h}
 function enterRow(k,eid,date,ym){
@@ -434,7 +438,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v4</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v5</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -482,6 +486,8 @@ function act(a,t){
    S.arm=null;const dd=D();dd.kpis=dd.kpis.filter(k=>k.id!==d.id);if(S.demo)S.demoData=dd;else S.kpis=dd.kpis;delKpiDb(d.id);S._keep=true;render();return}
   case 'pym':S.ui.planYm=addMonth(S.ui.planYm,+d.d);render();return;
   case 'pscope':S.ui.planScope=d.v;render();return;
+  case 'repSave':repSave();return;
+  case 'repCancel':S.rep=null;render();return;
   case 'zEdit':S.ui.zEdit=!S.ui.zEdit;S.ui.zSel=null;S.arm=null;render();return;
   case 'zAdd':zAdd();return;
   case 'zColor':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;z.color=+d.v;saveZone(z);S._keep=true;render();return}
@@ -504,6 +510,10 @@ function ch(a,t){
   case 'kName':case 'kGroup':case 'kKind':{const k=D().kpis.find(x=>x.id===d.id);if(!k)return;
    if(a==='kName'){const n=t.value.trim();if(!n)return;k.name=n}else if(a==='kGroup')k.group=t.value.trim()||'Показатели';else k.kind=t.value==='ratio'?'ratio':'sum';
    saveKpi(k);toast('Сохранено');return}
+  case 'repFile':{const f=t.files&&t.files[0];t.value='';if(f)loadReportFile(f);return}
+  case 'repDate':if(S.rep&&t.value)S.rep.date=t.value;return;
+  case 'repEmp':if(S.rep)S.rep.empMap[+d.i]=t.value;return;
+  case 'repCol':if(S.rep)S.rep.colMap[+d.i]=t.value;return;
   case 'zName':{const z=getZones().find(q=>q.id===d.id);if(!z)return;z.name=t.value.trim()||'Зона';saveZone(z);S._keep=true;render();return}
   case 'storeName':{const n=t.value.trim()||'Алло';saveCfg({storeName:n});toast('Сохранено');return}
   case 'avatar':{const f=t.files&&t.files[0];if(!f)return;const e=D().emps.find(x=>x.id===d.id);if(!e)return;
@@ -515,6 +525,106 @@ document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-ch]')){e.target.blur()}});
 document.addEventListener('submit',e=>{if(e.target&&e.target.id==='lform'){e.preventDefault();doAuth('in')}});
 
+
+
+/* ================= report import ================= */
+const unxml=t=>String(t).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+async function unzip(buf){
+ const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();let e=u.length-22;
+ while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+ if(e<0)throw new Error('Это не файл Excel (.xlsx)');
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+ for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)break;
+  const method=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+  files[td.decode(u.subarray(p+46,p+46+nl))]={method,csz,off};p+=46+nl+el+cl}
+ const read=async name=>{const f=files[name];if(!f)return null;const ln=dv.getUint16(f.off+26,true),le=dv.getUint16(f.off+28,true),st=f.off+30+ln+le,data=u.subarray(st,st+f.csz);
+  if(f.method===0)return td.decode(data);
+  if(typeof DecompressionStream==='undefined')throw new Error('Этот браузер не умеет открывать Excel. Обновите браузер или сохраните файл как CSV.');
+  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return td.decode(await new Response(stream).arrayBuffer())};
+ return{files,read}}
+const colIdx=ref=>{let n=0;for(const ch of ref.replace(/\d/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+async function readXlsx(buf){
+ const z=await unzip(buf);const ss=[];const sx=await z.read('xl/sharedStrings.xml');
+ if(sx)(sx.match(/<si>[\s\S]*?<\/si>|<si\/>/g)||[]).forEach(si=>ss.push(unxml((si.match(/<t[^>]*>[\s\S]*?<\/t>/g)||[]).map(t=>t.replace(/<[^>]+>/g,'')).join(''))));
+ const sheet=Object.keys(z.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.replace(/\D/g,''))-parseInt(b.replace(/\D/g,'')))[0];
+ if(!sheet)throw new Error('В файле нет листа с данными');
+ const x=await z.read(sheet);const rows=[];
+ (x.match(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g)||[]).forEach(r=>{const rn=+((r.match(/\sr="(\d+)"/)||[0,rows.length+1])[1]);const arr=[];
+  (r.match(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g)||[]).forEach(c=>{const ref=(c.match(/\sr="([A-Z]+\d+)"/)||[])[1];if(!ref)return;const t=(c.match(/\st="(\w+)"/)||[])[1];const v=(c.match(/<v>([\s\S]*?)<\/v>/)||[])[1];let val=null;
+   if(t==='s'&&v!=null)val=ss[+v];else if(t==='inlineStr')val=unxml((c.match(/<t[^>]*>([\s\S]*?)<\/t>/)||[0,''])[1]);else if((t==='str'||t==='e')&&v!=null)val=unxml(v);else if(v!=null&&v!=='')val=+v;
+   arr[colIdx(ref)]=val});rows[rn-1]=arr});
+ return Array.from(rows,r=>Array.from(r||[],c=>c===undefined?null:c))}
+function readCsv(text){
+ text=text.replace(/^﻿/,'');const first=text.split(/\r?\n/)[0]||'';const dl=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length&&first.includes(';')?';':(first.includes('\t')?'\t':',');
+ const rows=[];let row=[],cur='',q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+  else if(ch==='"')q=true;else if(ch===dl){row.push(cur);cur=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=ch}
+ if(cur!==''||row.length){row.push(cur);rows.push(row)}
+ return rows.map(r=>r.map(c=>{c=c.trim();return /^-?\d+([.,]\d+)?$/.test(c)?parseFloat(c.replace(',','.')):(c===''?null:c)}))}
+const normName=t=>String(t||'').toLowerCase().replace(/ё/g,'е').replace(/[іїі]/g,'и').replace(/ы/g,'и').replace(/є/g,'е').replace(/[^a-zа-я]/g,'');
+function lev(a,b){const m=[];for(let i=0;i<=a.length;i++){m[i]=[i];for(let j=1;j<=b.length;j++)m[i][j]=i?0:j}
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length]}
+function guessEmp(fileName){const parts=String(fileName).trim().split(/\s+/);const em=getEmps();
+ const keys=[parts[1],parts[0]].filter(Boolean).map(normName);
+ for(const k of keys){const hit=em.filter(e=>normName(e.name)===k);if(hit.length===1)return hit[0].id}
+ for(const k of keys){const hit=em.filter(e=>{const n=normName(e.name);return n.length>=3&&k.length>=3&&lev(n,k)<=1});if(hit.length===1)return hit[0].id}
+ return ''}
+function parseReport(rows){
+ const hi=rows.findIndex(r=>r.some(c=>/^(співробітник|сотрудник)/i.test(String(c==null?'':c).trim())));
+ if(hi<0)throw new Error('Не нашёл колонку «Співробітник». Это точно отчёт по сотрудникам?');
+ const H=rows[hi];const ec=H.findIndex(c=>/^(співробітник|сотрудник)/i.test(String(c==null?'':c).trim()));
+ let tc=H.findIndex(c=>/^тт$/i.test(String(c==null?'':c).trim()));if(tc<0)tc=0;
+ const code=parseInt((storeName().match(/\d+/)||['2043'])[0],10);
+ const cols=[];for(let i=ec+1;i<H.length;i++)if(H[i]!=null&&String(H[i]).trim()!=='')cols.push(i);
+ const emps=[];let total=null;
+ for(let r=hi+1;r<rows.length;r++){const row=rows[r];const tt=String(row[tc]==null?'':row[tc]);const dg=tt.replace(/\D/g,'');if(!dg||parseInt(dg,10)!==code)continue;
+  const vals=cols.map(i=>typeof row[i]==='number'?row[i]:(row[i]==null?null:parseFloat(String(row[i]).replace(',','.'))));
+  if(/total|итог|всього|разом/i.test(tt))total=vals;else if(row[ec])emps.push({name:String(row[ec]).trim(),vals})}
+ return{headers:cols.map(i=>String(H[i]).trim()),emps,total,code}}
+const hKey=h=>'h'+h53(h);
+const fv=(h,v)=>v==null?'—':(/%/.test(h)?Math.round(v*1000)/10+'%':(Number.isInteger(v)?nf.format(v):nf.format(Math.round(v*100)/100)));
+async function loadReportFile(f){
+ try{const ext=(f.name.split('.').pop()||'').toLowerCase();let rows;
+  if(ext==='csv'||ext==='txt'||ext==='tsv')rows=readCsv(await f.text());
+  else if(ext==='xlsx'||ext==='xlsm')rows=await readXlsx(await f.arrayBuffer());
+  else{toast('Пока читаю только Excel (.xlsx) и CSV');return}
+  const pr=parseReport(rows);
+  const saved=(S.cfg&&S.cfg.repMap)||{},savedE=(S.cfg&&S.cfg.repEmp)||{};const kp=getKpis().filter(k=>k.kind!=='ratio');
+  const colMap=pr.headers.map(h=>{const k=saved[hKey(h)];return kp.find(x=>x.id===k)?k:''});
+  const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
+  S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap});
+  S.ui.tab='enter';render();window.scrollTo(0,0)}
+ catch(e){toast(e&&e.message?e.message:'Не получилось прочитать файл')}}
+function viewImport(){
+ const R=S.rep,em=getEmps(),kp=getKpis().filter(k=>k.kind!=='ratio');
+ let h='<div class="card pbar"><h3>Отчёт из файла</h3><p class="muted" style="margin:6px 0 0">'+esc(R.file)+'</p></div>';
+ if(!R.emps.length)return h+'<div class="card"><p>В файле нет строк ТТ '+R.code+'. Проверь, тот ли это файл.</p><button class="btn ghost" data-act="repCancel">Закрыть</button></div>';
+ h+='<div class="card"><h3>За какой день</h3><div class="srow"><input type="date" class="grow" data-ch="repDate" value="'+R.date+'" aria-label="Дата отчёта"></div><p class="muted" style="margin:6px 0 0">Цифры за этот день заменят то, что уже введено по выбранным показателям.</p></div>';
+ h+='<div class="card"><h3>Кто есть кто</h3><p class="muted" style="margin:0 0 6px">Нашёл в файле '+R.emps.length+' чел. по ТТ '+R.code+'.</p>'+R.emps.map((e,i)=>
+  '<div class="srow"><span class="grow">'+esc(e.name)+'</span><select data-ch="repEmp" data-i="'+i+'" aria-label="Сотрудник для '+esc(e.name)+'"><option value="">Не загружать</option>'+em.map(x=>'<option value="'+esc(x.id)+'"'+(R.empMap[i]===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
+ h+='<div class="card"><h3>Куда занести колонки</h3><p class="muted" style="margin:0 0 6px">Несколько колонок можно отправить в один показатель, они сложатся. Остальные останутся в карточке сотрудника как справка.</p>'+
+  R.headers.map((c,i)=>'<div class="srow"><div class="grow"><b>'+esc(c)+'</b><small style="display:block" class="muted">итог ТТ: '+fv(c,R.total?R.total[i]:null)+'</small></div><select data-ch="repCol" data-i="'+i+'" aria-label="Показатель для '+esc(c)+'"><option value="">Справка</option>'+kp.map(k=>'<option value="'+esc(k.id)+'"'+(R.colMap[i]===k.id?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
+ h+='<div class="row-gap"><button class="btn" data-act="repSave">Сохранить в приложение</button><button class="btn ghost" data-act="repCancel">Отмена</button></div>';
+ return h}
+function repSave(){
+ const R=S.rep;if(!R)return;const dd=D();const date=R.date;let n=0;
+ const mapC={};R.colMap.forEach((k,i)=>{if(k){(mapC[k]=mapC[k]||[]).push(i)}});
+ R.emps.forEach((e,ri)=>{const eid=R.empMap[ri];if(!eid)return;
+  for(const k in mapC){let sum=0;mapC[k].forEach(i=>{sum+=+e.vals[i]||0});setEntry(date,eid,k,Math.round(sum*100)/100)}
+  saveReport(date,eid,R.headers,e.vals);n++});
+ if(R.total)saveReport(date,'_store',R.headers,R.total);
+ const cm=Object.assign({},(S.cfg&&S.cfg.repMap)||{}),em=Object.assign({},(S.cfg&&S.cfg.repEmp)||{});
+ R.headers.forEach((h,i)=>{if(R.colMap[i])cm[hKey(h)]=R.colMap[i];else delete cm[hKey(h)]});
+ R.emps.forEach((e,i)=>{if(R.empMap[i])em[normName(e.name)]=R.empMap[i]});
+ saveCfg({repMap:cm,repEmp:em});
+ S.ui.date=date;S.ui.ym=date.slice(0,7);S.rep=null;S._keep=true;render();toast('Загружено: '+n+' сотр.')}
+function saveReport(date,eid,headers,vals){const id=date+'_'+eid,doc={d:date,e:eid,month:date.slice(0,7),h:headers.slice(),c:vals.map(v=>v==null?null:v)};
+ D().reports=D().reports||{};D().reports[id]=doc;if(live())qWrite('reports/'+id,()=>S.db.doc('reports/'+id).set(clone(doc)))}
+function repCard(e){
+ const R=D().reports||{};let best=null;for(const id in R){const r=R[id];if(r&&r.e===e.id&&(!best||r.d>best.d))best=r}
+ if(!best)return '';
+ return '<div class="card"><h3>Из отчёта за '+dLabel(best.d)+'</h3><div class="grid">'+best.h.map((h,i)=>'<div><small>'+esc(h)+'</small><div style="font-weight:600" class="num-t">'+fv(h,best.c[i])+'</div></div>').join('')+'</div></div>'}
 
 /* ================= zones (constructor) ================= */
 const ZPAL=['#d9520a','#0b6fb8','#23863a','#8a4bd6','#c2386b','#0a9aa4','#b8860b','#6b7480'];

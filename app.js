@@ -465,7 +465,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v11</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v12</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -515,6 +515,7 @@ function act(a,t){
   case 'pscope':S.ui.planScope=d.v;render();return;
   case 'repSave':repSave();return;
   case 'repCancel':S.rep=null;render();return;
+  case 'zInt':S.ui.zInt=!S.ui.zInt;S.ui.zSel=null;render();return;
   case 'zEdit':S.ui.zEdit=!S.ui.zEdit;S.ui.zPaint=null;S.arm=null;render();return;
   case 'zAdd':zAdd(d.t);return;
   case 'zImg':S.ui.zImg=!S.ui.zImg;zFull();{const b=document.querySelector('[data-act=zImg]');if(b)b.classList.toggle('on',S.ui.zImg)}return;
@@ -742,7 +743,7 @@ const zRank=z=>({wall:0,room:1,back:2,zone:3,furn:4}[zt(z)]);
 function zStyle(z){const t=zt(z),o=zOwner(z),col=empColor(o),sel=S.ui.zSel===z.id;
  if(t==='wall')return{fill:'#d6d6d6',fo:1,stroke:sel?'#2f62e0':'#b4b4b4',sw:sel?7:2};
  if(t==='room'||t==='back')return{fill:z.fill||'#ffffff',fo:1,stroke:sel?'#2f62e0':'#4a4a4a',sw:sel?8:3.5};
- if(t==='zone')return{fill:col,fo:sel?.45:(o?.17:.08),stroke:col,sw:sel?9:7};
+ if(t==='zone')return{fill:col,fo:sel?.14:.05,stroke:col,sw:sel?8:5};
  return{fill:col,fo:sel?.6:(o?.4:.1),stroke:o?col:'#555',sw:sel?9:4}}
 function zLabel(z){const t=zt(z);if(t==='wall'||t==='zone'||!z.name)return '';const b=zBox(z),w=b[2]-b[0],h=b[3]-b[1];if(Math.min(w,h)<26)return '';
  const tall=h>w*1.25,L=tall?h:w,Sh=tall?w:h,nm=String(z.name),fs=Math.min(30,Sh*.62,L/(Math.max(3,nm.length)*.56));if(fs<13)return '';
@@ -792,7 +793,7 @@ function viewZones(){
  if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я нарисую на ней зоны (цветные прямоугольники) Іван, Артем, Ілля и Ян и разложу по ним объекты: столы, острова, стойки, колонны.</p><button class="btn" data-act="zPreset">Загрузить зоны и объекты с планограммы</button></div>'}
  let h='<div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button></div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button><button data-act="zImg" aria-label="Показать исходную картинку" class="'+(S.ui.zImg?'on':'')+'">▦</button></div></div>';
- if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zAdd" data-t="wall">+ Стена</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button></div>';
+ if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zInt">'+(S.ui.zInt?'Интерьер: правится':'Править интерьер')+'</button>'+(S.ui.zInt?'<button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zAdd" data-t="wall">+ Стена</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button>':'')+'</div>';
  return h+'<div id="zpanels">'+zPanels()+'</div>'}
 function zLegend(){return getEmps().map(e=>'<span><i style="background:'+empColor(e.id)+'"></i>'+esc(e.name)+'</span>').join('')}
 function zRefresh(){ // обновить без перерисовки страницы (сохраняет плавную смену цвета)
@@ -828,6 +829,13 @@ function delZoneDb(id){if(live())qWrite('zones/'+id,()=>S.db.doc('zones/'+id).de
 /* --- указатели: перемещение, углы, зум, перетаскивание сотрудников --- */
 let zd=null;const zptrs=new Map();let zpinch=null;
 function zpt(ev){const svg=$('#zsvg');const r=svg.getBoundingClientRect(),b=zvb();return{x:b.x+(ev.clientX-r.left)*b.w/r.width,y:b.y+(ev.clientY-r.top)*b.h/r.height,k:b.w/r.width}}
+// Ребро зоны прилипает к границам предметов (только мебель), которые лежат на пути ребра.
+function zObjSnap(dir,v,box,self){const cand=[];const [x0,y0,x1,y1]=box;
+ getZones().forEach(q=>{if(q.id===self.id||zt(q)!=='furn')return;const b=zBox(q);
+  const ovY=b[3]>y0&&b[1]<y1,ovX=b[2]>x0&&b[0]<x1;
+  if(dir==='e'&&ovY)cand.push(b[2]);if(dir==='w'&&ovY)cand.push(b[0]);
+  if(dir==='s'&&ovX)cand.push(b[3]);if(dir==='n'&&ovX)cand.push(b[1])});
+ if(!cand.length)return Math.round(v/5)*5;let best=cand[0];cand.forEach(c=>{if(Math.abs(c-v)<Math.abs(best-v))best=c});return best}
 function zLines(skip){const xs=[],ys=[];getZones().forEach(q=>{if(q.id===skip.id)return;const b=zBox(q);xs.push(b[0],b[2]);ys.push(b[1],b[3])});return{xs,ys}}
 function zSnap(v,lines,tol){let best=null,bd=tol;lines.forEach(l=>{const d=Math.abs(l-v);if(d<=bd){bd=d;best=l}});return best==null?Math.round(v/5)*5:best}
 function zMap(pts,o,n){const w=o[2]-o[0]||1,h=o[3]-o[1]||1,out=[];for(let i=0;i<pts.length;i+=2){out.push(Math.round(n[0]+(pts[i]-o[0])/w*(n[2]-n[0])),Math.round(n[1]+(pts[i+1]-o[1])/h*(n[3]-n[1])))}return out}
@@ -841,7 +849,10 @@ document.addEventListener('pointerdown',e=>{
  const p=zpt(e),edit=!!S.ui.zEdit,sel=getZones().find(z=>z.id===S.ui.zSel);
  const eh=e.target.closest('[data-e]'),zg=e.target.closest('[data-z]');
  if(edit&&sel&&eh){zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k};e.preventDefault();return}
- if(zg){const z=getZones().find(q=>q.id===zg.dataset.z);zd={mode:edit?'move':'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),ob:zBox(z),moved:false,k:p.k};
+ if(zg){let z=getZones().find(q=>q.id===zg.dataset.z);
+  if(edit&&!S.ui.zInt&&z&&!isZone(z)){const b=zBox(z),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;z=getZones().filter(q=>isZone(q)&&inPoly(cx,cy,q.pts)).sort((a,c)=>zArea(a)-zArea(c))[0]||null;
+   if(!z){zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false};return}}
+  zd={mode:edit?(isZone(z)||S.ui.zInt?'move':'tap'):'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),ob:zBox(z),moved:false,k:p.k};
   if(edit&&S.ui.zSel!==z.id){S.ui.zSel=z.id;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
  zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false}});
 document.addEventListener('pointermove',e=>{
@@ -867,8 +878,8 @@ document.addEventListener('pointermove',e=>{
   const sy=()=>{const t=zSnap(o[1]+dy,L.ys,tol),b=zSnap(o[3]+dy,L.ys,tol);const dt=Math.abs(t-(o[1]+dy)),db=Math.abs(b-(o[3]+dy));return dt<=db&&dt<=tol?t:(db<=tol?b-h:Math.round((o[1]+dy)/5)*5)};
   const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);zFull();return}
  if(zd.mode==='edge'){const o=zd.ob.slice(),d=zd.dir,min=30;let[x0,y0,x1,y1]=o;
-  if(d.includes('w'))x0=Math.max(0,Math.min(zSnap(p.x,L.xs,tol),x1-min));if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zSnap(p.x,L.xs,tol),x0+min));
-  if(d.includes('n'))y0=Math.max(0,Math.min(zSnap(p.y,L.ys,tol),y1-min));if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zSnap(p.y,L.ys,tol),y0+min));
+  if(d.includes('w'))x0=Math.max(0,Math.min(zObjSnap('w',p.x,[x0,y0,x1,y1],zd.z),x1-min));if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zObjSnap('e',p.x,[x0,y0,x1,y1],zd.z),x0+min));
+  if(d.includes('n'))y0=Math.max(0,Math.min(zObjSnap('n',p.y,[x0,y0,x1,y1],zd.z),y1-min));if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zObjSnap('s',p.y,[x0,y0,x1,y1],zd.z),y0+min));
   zd.moved=true;zd.z.pts=zMap(zd.orig,zd.ob,[x0,y0,x1,y1]);zFull()}});
 function zUp(e){
  zptrs.delete(e.pointerId);if(zptrs.size<2)zpinch=null;

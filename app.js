@@ -465,7 +465,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v16</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v17</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -752,8 +752,8 @@ function zStyle(z){const t=zt(z),o=zOwner(z),col=empColor(o),sel=S.ui.zSel===z.i
  if(t==='wall')return{fill:'#d6d6d6',fo:1,stroke:sel?'#2f62e0':'#b4b4b4',sw:sel?7:2};
  if(t==='room'||t==='back')return{fill:z.fill||'#ffffff',fo:1,stroke:sel?'#2f62e0':'#4a4a4a',sw:sel?8:3.5};
  if(t==='zone')return{fill:col,fo:sel?.14:.05,stroke:col,sw:sel?8:5};
- return{fill:col,fo:sel?.6:(o?.4:.1),stroke:o?col:'#555',sw:sel?9:4}}
-function zLabel(z){const t=zt(z);if(t==='wall'||t==='zone'||!z.name)return '';const b=zBox(z),w=b[2]-b[0],h=b[3]-b[1];if(Math.min(w,h)<26)return '';
+ return zImgOn()?{fill:col,fo:sel?.5:(o?.26:.0),stroke:o?col:'rgba(0,0,0,0)',sw:sel?7:3}:{fill:col,fo:sel?.6:(o?.4:.1),stroke:o?col:'#555',sw:sel?9:4}}
+function zLabel(z){const t=zt(z);if(zImgOn()||t==='wall'||t==='zone'||!z.name)return '';const b=zBox(z),w=b[2]-b[0],h=b[3]-b[1];if(Math.min(w,h)<26)return '';
  const tall=h>w*1.25,L=tall?h:w,Sh=tall?w:h,nm=String(z.name),fs=Math.min(30,Sh*.62,L/(Math.max(3,nm.length)*.56));if(fs<13)return '';
  const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
  return '<text class="zlab" x="'+cx+'" y="'+cy+'" font-size="'+fs.toFixed(0)+'" text-anchor="middle" dominant-baseline="central"'+(tall?' transform="rotate(-90 '+cx+' '+cy+')"':'')+'>'+esc(nm)+'</text>'}
@@ -812,8 +812,7 @@ function zFull(){const svg=$('#zsvg');if(svg)svg.innerHTML=zoneSvgInner(!!S.ui.z
 /* --- эффекты --- */
 function zFx(zid,col){const fx=$('#zfx'),svg=$('#zsvg');if(!fx||!svg)return;const z=getZones().find(q=>q.id===zid);if(!z)return;
  const [cx,cy]=labelPt(z),b=zvb();const r=svg.getBoundingClientRect();const px=(cx-b.x)/b.w*r.width,py=(cy-b.y)/b.h*r.height;
- let h='<i class="rip" style="left:'+px+'px;top:'+py+'px;border-color:'+col+'"></i><i class="rip r2" style="left:'+px+'px;top:'+py+'px;border-color:'+col+'"></i>';
- for(let i=0;i<16;i++){const a=i/16*Math.PI*2+Math.random()*.4,d=50+Math.random()*60;h+='<i class="pt" style="left:'+px+'px;top:'+py+'px;background:'+(i%3?col:'#fff')+';--dx:'+(Math.cos(a)*d).toFixed(0)+'px;--dy:'+(Math.sin(a)*d).toFixed(0)+'px"></i>'}
+ let h='<i class="rip" style="left:'+px+'px;top:'+py+'px;border-color:'+col+'"></i>';
  const w=document.createElement('div');w.innerHTML=h;const nodes=[...w.children];nodes.forEach(n=>fx.appendChild(n));setTimeout(()=>nodes.forEach(n=>n.remove()),1100)}
 function zAssign(zid,empId){const z=getZones().find(q=>q.id===zid);if(!z||!ownable(z))return;
  if(zOwner(z)===empId)return;z.emp=empId;saveZone(z);zRefresh();zFull();zFx(zid,empColor(empId));
@@ -850,6 +849,9 @@ function zObjSnap(dir,v,box,self){const [x0,y0,x1,y1]=box,H=dir==='e'||dir==='w'
  let best=pool[0];pool.forEach(c=>{if(Math.abs(c-v)<Math.abs(best-v))best=c});return best}
 function zSettle(z){let[x0,y0,x1,y1]=zBox(z);const b=[x0,y0,x1,y1];
  b[1]=zObjSnap('n',b[1],b,z);b[3]=Math.max(zObjSnap('s',b[3],b,z),b[1]+40);b[0]=zObjSnap('w',b[0],b,z);b[2]=Math.max(zObjSnap('e',b[2],b,z),b[0]+40);return b}
+function zGuide(d,t,z){try{zGuide2(d,t,z)}catch(_){}}
+function zGuide2(d,t,z){const svg=$('#zsvg');if(!svg||!svg.querySelectorAll||!document.createElementNS)return;svg.querySelectorAll('.zguide').forEach(n=>n.remove());const col=empColor(zOwner(z)),mk=(x1,y1,x2,y2)=>{const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('class','zguide');l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);l.setAttribute('stroke',col);l.setAttribute('pointer-events','none');svg.appendChild(l)};
+ if(d.includes('w'))mk(t[0],0,t[0],PLAN.h);if(d.includes('e'))mk(t[2],0,t[2],PLAN.h);if(d.includes('n'))mk(0,t[1],PLAN.w,t[1]);if(d.includes('s'))mk(0,t[3],PLAN.w,t[3])}
 const ZCUR={},ZTW={};
 function zTween(z,tgt,done){if(ZTW[z.id])cancelAnimationFrame(ZTW[z.id]);
  const step=()=>{const c=ZCUR[z.id]||zBox(z);let fin=true;const n=c.map((v,i)=>{const dv=tgt[i]-v;if(Math.abs(dv)<0.6)return tgt[i];fin=false;return v+dv*0.3});
@@ -859,7 +861,8 @@ function zSnap(v,lines,tol){let best=null,bd=tol;lines.forEach(l=>{const d=Math.
 function zMap(pts,o,n){const w=o[2]-o[0]||1,h=o[3]-o[1]||1,out=[];for(let i=0;i<pts.length;i+=2){out.push(Math.round(n[0]+(pts[i]-o[0])/w*(n[2]-n[0])),Math.round(n[1]+(pts[i+1]-o[1])/h*(n[3]-n[1])))}return out}
 document.addEventListener('pointerdown',e=>{
  const tok=e.target.closest&&e.target.closest('[data-tok]');
- if(tok&&$('#zsvg')){zd={mode:'tok',tok:tok.dataset.tok,id:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false,el:tok};return}
+ zClearTok();
+ if(tok&&$('#zsvg')){try{tok.setPointerCapture(e.pointerId)}catch(_){}zd={mode:'tok',tok:tok.dataset.tok,id:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false,el:tok};return}
  const svg=e.target.closest&&e.target.closest('#zsvg');if(!svg)return;
  zptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
  try{svg.setPointerCapture(e.pointerId)}catch(_){}
@@ -900,10 +903,15 @@ document.addEventListener('pointermove',e=>{
   if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zObjSnap('s',o[3]+dy,[x0,y0,x1,y1],zd.z),y0+min));
   if(d.includes('w'))x0=Math.max(0,Math.min(zObjSnap('w',o[0]+dx,[x0,y0,x1,y1],zd.z),x1-min));
   if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zObjSnap('e',o[2]+dx,[x0,y0,x1,y1],zd.z),x0+min));
-  zd.moved=true;zd.tgt=[x0,y0,x1,y1];zTween(zd.z,zd.tgt)}});
+  zd.moved=true;zd.tgt=[x0,y0,x1,y1];zTween(zd.z,zd.tgt);zGuide(d,zd.tgt,zd.z)}});
+function zClearTok(){try{zClearTok2()}catch(_){}}
+function zClearTok2(){document.querySelectorAll&&document.querySelectorAll('.zghost').forEach(n=>n.remove());document.querySelectorAll&&document.querySelectorAll('.ztok.lift').forEach(n=>n.classList.remove('lift'));const sv=$('#zsvg');sv&&sv.querySelectorAll('.zp.hot,.zguide').forEach(n=>{n.classList.remove('hot');if(n.classList.contains('zguide'))n.remove()})}
+window.addEventListener&&window.addEventListener('blur',()=>{zClearTok();zd=null});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){zClearTok();zd=null}});
 function zUp(e){
  zptrs.delete(e.pointerId);if(zptrs.size<2)zpinch=null;
- if(!zd||e.pointerId!==zd.id)return;const d=zd;zd=null;
+ if(!zd){zClearTok();return}
+ if(e.pointerId!==zd.id)return;const d=zd;zd=null;
  if(d.mode==='tok'){if(d.ghost)d.ghost.remove();d.el.classList.remove('lift');const svg=$('#zsvg');svg&&svg.querySelectorAll('.zp.hot').forEach(n=>n.classList.remove('hot'));
   if(e.type==='pointercancel')return;
   if(d.moved){if(d.hot)zAssign(d.hot,d.tok)}else{if(S.ui.zSel&&!S.ui.zPaint)zAssign(S.ui.zSel,d.tok);else{S.ui.zPaint=S.ui.zPaint===d.tok?null:d.tok;S.ui.zSel=null;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}return}
@@ -911,7 +919,7 @@ function zUp(e){
   if(p&&S.ui.zPaint){zAssign(p.id,S.ui.zPaint);return}
   if(p){S.ui.zSel=S.ui.zSel===p.id?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();S.arm=null;return}
- if(d.mode==='edge'&&d.moved&&d.tgt){zTween(d.z,d.tgt,()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
+ if(d.mode==='edge'&&d.moved&&d.tgt){zClearTok();zTween(d.z,d.tgt,()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
  if(d.mode==='move'&&d.moved&&isZone(d.z)){zTween(d.z,zSettle(d.z),()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
  if(d.mode==='move'||d.mode==='edge'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}
 document.addEventListener('pointerup',zUp);document.addEventListener('pointercancel',zUp);

@@ -269,7 +269,7 @@ function buildDemo(){
    else{const mean0=MP[k.id]*0.9/30*fac[i]*(0.9+rnd()*0.35);v[k.id]=Math.max(0,Math.round(mean0*(0.2+rnd()*1.8)))}});
    entries[ds+'_'+e.id]={d:ds,e:e.id,month:ds.slice(0,7),v}});
   ds=addDay(ds,1)}
- const WHO={'Іван':'de0','Артем':'de1','Ілля':'de2','Ян':'de3'};const zones=PLAN_ZONES.map(pz=>({id:zid(pz.k),pk:pz.k,name:pz.name,pts:pz.pts.slice(),emp:WHO[pz.who]}));
+ const WHO={'Іван':'de0','Артем':'de1','Ілля':'de2','Ян':'de3'};const zones=PLAN_AREAS.map(pa=>({id:zaid(pa.k),pk:pa.k,kind:'zone',name:pa.name,pts:areaPts(pa.r),emp:WHO[pa.who]})).concat(PLAN_ZONES.map(pz=>({id:zid(pz.k),pk:pz.k,kind:'obj',name:pz.name,pts:pz.pts.slice(),emp:''})));
  emps.forEach((e,i)=>{e.zcol=i});
  return{emps,kpis,plans,entries,zones,cfg:{storeName:'Демо'}}}
 
@@ -464,7 +464,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v9</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v10</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -515,13 +515,13 @@ function act(a,t){
   case 'repSave':repSave();return;
   case 'repCancel':S.rep=null;render();return;
   case 'zEdit':S.ui.zEdit=!S.ui.zEdit;S.ui.zPaint=null;S.arm=null;render();return;
-  case 'zAdd':zAdd(d.r==='1');return;
+  case 'zAdd':zAdd(d.t);return;
   case 'zPick':S.ui.zSel=d.id;S.ui.zPaint=null;zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return;
   case 'zClear':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;z.emp='';saveZone(z);zRefresh();zFull();return}
   case 'zPreset':zPreset();return;
   case 'zRotate':zRotate();return;
   case 'zZoom':zoomBtn(+d.d);return;
-  case 'zReset':{const z=getZones().find(q=>q.id===S.ui.zSel);const pz=z&&PLAN_ZONES.find(q=>q.k===z.pk);if(!pz)return;z.pts=pz.pts.slice();saveZone(z);S._keep=true;render();return}
+  case 'zReset':{const z=getZones().find(q=>q.id===S.ui.zSel);const pz=z&&(isZone(z)?PLAN_AREAS.find(q=>q.k===z.pk):PLAN_ZONES.find(q=>q.k===z.pk));if(!pz)return;z.pts=pz.r?areaPts(pz.r):pz.pts.slice();saveZone(z);S._keep=true;render();return}
   case 'zDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;const key='zdel'+z.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;if(S.ui.tab==='zones')render()}},3000);return}
    S.arm=null;const dd=D();dd.zones=(dd.zones||[]).filter(q=>q.id!==z.id);if(!S.demo)S.zones=dd.zones;delZoneDb(z.id);S.ui.zSel=null;S._keep=true;render();return}
   case 'pdfZones':pdfZones();return;
@@ -697,10 +697,22 @@ const PLAN_ZONES=[
  {k:"stand_r",name:"Стенд червоний",who:"Ян",pts:[1880, 1499, 1944, 1499, 1944, 1562, 1880, 1562]},
  {k:"stand_g",name:"Стенд сірий",who:"Ян",pts:[1954, 1499, 2013, 1499, 2013, 1562, 1954, 1562]},
  {k:"column",name:"Колона",who:"Ян",pts:[1385, 1506, 1525, 1506, 1525, 1662, 1385, 1662]}];
+const PLAN_AREAS=[
+ {k:'ivan_a',name:'Іван: верхний ряд',who:'Іван',r:[627,462,2354,688]},
+ {k:'ivan_b',name:'Іван: у правой стены',who:'Іван',r:[2112,688,2354,990]},
+ {k:'artem_a',name:'Артем: центральный остров',who:'Артем',r:[627,739,2068,1094]},
+ {k:'illya_a',name:'Ілля: левая стена',who:'Ілля',r:[79,858,553,1538]},
+ {k:'illya_b',name:'Ілля: бытовая техника',who:'Ілля',r:[553,1125,1175,1623]},
+ {k:'yan_a',name:'Ян: у правой стены',who:'Ян',r:[2074,1004,2352,1131]},
+ {k:'yan_b',name:'Ян: касса и витрины',who:'Ян',r:[1219,1131,2352,1598]}];
+const areaPts=r=>[r[0],r[1],r[2],r[1],r[2],r[3],r[0],r[3]];
 const OLD_BIG=['ivan','artem','illya','yan'];
-const zid=k=>'zo-'+k;
+const zid=k=>'zo-'+k,zaid=k=>'za-'+k;
 const getZones=()=>(D().zones||[]).filter(z=>z&&z.pts&&z.pts.length>=6).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-const zOwner=z=>z.emp||'';
+const isZone=z=>z.kind==='zone';
+const zBox=z=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<z.pts.length;i+=2){x0=Math.min(x0,z.pts[i]);x1=Math.max(x1,z.pts[i]);y0=Math.min(y0,z.pts[i+1]);y1=Math.max(y1,z.pts[i+1])}return[x0,y0,x1,y1]};
+function zOwner(z){if(z.emp)return z.emp;if(isZone(z))return '';const b=zBox(z),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+ const hit=(D().zones||[]).filter(q=>q.pts&&isZone(q)&&inPoly(cx,cy,q.pts)).sort((a,c)=>zArea(a)-zArea(c))[0];return hit?(hit.emp||''):''}
 const zArea=z=>{let a=0;for(let i=0,j=z.pts.length-2;i<z.pts.length;j=i,i+=2)a+=(z.pts[j]+z.pts[i])*(z.pts[j+1]-z.pts[i+1]);return Math.abs(a/2)};
 const zDrawOrder=()=>getZones().sort((a,b)=>zArea(b)-zArea(a));
 function empColor(id){if(!id)return ZNONE;const e=D().emps.find(x=>x.id===id);if(!e)return ZNONE;if(e.zcol!=null)return ZPAL[e.zcol%ZPAL.length];
@@ -719,20 +731,21 @@ const zInit=n=>String(n||'?').trim().split(/\s+/).map(w=>w.charAt(0)).join('').s
 S.zv=null;
 function zvb(){const v=S.zv;if(!v)return{x:0,y:0,w:PLAN.w,h:PLAN.h};return{x:v.x,y:v.y,w:v.w,h:v.w*PLAN.h/PLAN.w}}
 function zclamp(){const v=S.zv;if(!v)return;v.w=Math.max(520,Math.min(PLAN.w,v.w));const h=v.w*PLAN.h/PLAN.w;v.x=Math.max(0,Math.min(PLAN.w-v.w,v.x));v.y=Math.max(0,Math.min(PLAN.h-h,v.y));if(v.w>=PLAN.w-1)S.zv=null}
-function zApplyView(){const svg=$('#zsvg');if(!svg)return;const b=zvb();svg.setAttribute('viewBox',b.x.toFixed(1)+' '+b.y.toFixed(1)+' '+b.w.toFixed(1)+' '+b.h.toFixed(1))}
+function zApplyView(){const svg=$('#zsvg');if(!svg)return;const b=zvb();if(S.ui.zEdit&&S.ui.zSel)svg.innerHTML=zoneSvgInner(true);svg.setAttribute('viewBox',b.x.toFixed(1)+' '+b.y.toFixed(1)+' '+b.w.toFixed(1)+' '+b.h.toFixed(1))}
 function zBadges(){return ''}
 function zoneSvgInner(edit){
- const zs=getZones(),sel=zs.find(z=>z.id===S.ui.zSel);
+ const zs=getZones(),sel=zs.find(z=>z.id===S.ui.zSel),vb=zvb();
  let h='<defs><filter id="zglow" x="-8%" y="-8%" width="116%" height="116%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'+
   '<image href="'+PLAN.src+'" x="0" y="0" width="'+PLAN.w+'" height="'+PLAN.h+'"/>';
  if(sel&&!S.ui.zPaint)h+='<path class="zspot" fill-rule="evenodd" d="M0 0H'+PLAN.w+'V'+PLAN.h+'H0Z M'+sel.pts[0]+' '+sel.pts[1]+' '+sel.pts.slice(2).reduce((a,v,i)=>a+(i%2?v+' ':'L'+v+' '),'')+'Z"/>';
- zDrawOrder().forEach(z=>{const col=empColor(zOwner(z)),isSel=sel&&sel.id===z.id;
-  h+='<g class="zg" data-z="'+esc(z.id)+'"><polygon class="zp'+(isSel?' sel':'')+'" data-zp="'+esc(z.id)+'" points="'+ptsStr(z)+'" fill="'+col+'" fill-opacity="'+(isSel?'.55':(zOwner(z)?'.34':'.16'))+'" stroke="'+col+'" stroke-width="'+(isSel?9:4)+'" stroke-linejoin="round"/>'+
+ const ord=zs.slice().sort((a,b)=>(isZone(b)-isZone(a))||(zArea(b)-zArea(a)));
+ ord.forEach(z=>{const o=zOwner(z),col=empColor(o),isSel=sel&&sel.id===z.id,zn=isZone(z);
+  h+='<g class="zg" data-z="'+esc(z.id)+'"><polygon class="zp'+(isSel?' sel':'')+(zn?' zarea':'')+'" data-zp="'+esc(z.id)+'" points="'+ptsStr(z)+'" fill="'+col+'" fill-opacity="'+(isSel?'.5':(zn?(o?'.2':'.1'):(o?'.4':'.18')))+'" stroke="'+col+'" stroke-width="'+(isSel?9:(zn?7:3.5))+'" stroke-linejoin="round"'+(zn?'':'')+'/>'+
    (isSel?'<polygon class="zants" points="'+ptsStr(z)+'" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="22 16" stroke-linejoin="round" pointer-events="none"/>':'')+'</g>'});
- h+=zBadges();
- if(edit&&sel){const P=sel.pts;
-  for(let i=0;i<P.length;i+=2){const j=(i+2)%P.length;h+='<circle class="zmid" data-m="'+(i/2)+'" cx="'+((P[i]+P[j])/2)+'" cy="'+((P[i+1]+P[j+1])/2)+'" r="13" fill="#fff" fill-opacity=".85" stroke="'+empColor(zOwner(sel))+'" stroke-width="4"/>'}
-  for(let i=0;i<P.length;i+=2)h+='<circle class="zvt" data-v="'+(i/2)+'" cx="'+P[i]+'" cy="'+P[i+1]+'" r="22" fill="'+empColor(zOwner(sel))+'" stroke="#fff" stroke-width="6"/><circle data-v="'+(i/2)+'" cx="'+P[i]+'" cy="'+P[i+1]+'" r="46" fill="transparent"/>'}
+ if(edit&&sel){const b=zBox(sel),col=empColor(zOwner(sel)),r=vb.w/60,hr=vb.w/20,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+  const pill=(dir,x,y,w,hh)=>'<rect class="zedge" x="'+(x-w/2)+'" y="'+(y-hh/2)+'" width="'+w+'" height="'+hh+'" rx="'+hh/2+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/4+'"/><circle data-e="'+dir+'" cx="'+x+'" cy="'+y+'" r="'+hr+'" fill="transparent"/>';
+  const dot=(dir,x,y)=>'<circle class="zvt" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="'+col+'" stroke-width="'+r/3+'"/><circle data-e="'+dir+'" cx="'+x+'" cy="'+y+'" r="'+hr+'" fill="transparent"/>';
+  h+=pill('n',cx,b[1],r*3.4,r*1.2)+pill('s',cx,b[3],r*3.4,r*1.2)+pill('w',b[0],cy,r*1.2,r*3.4)+pill('e',b[2],cy,r*1.2,r*3.4)+dot('nw',b[0],b[1])+dot('ne',b[2],b[1])+dot('sw',b[0],b[3])+dot('se',b[2],b[3])}
  return h}
 function zoneSvg(edit){const b=zvb();
  return '<svg id="zsvg" class="zplan'+(edit?' edit':'')+'" viewBox="'+b.x+' '+b.y+' '+b.w+' '+b.h+'" role="img" aria-label="Планограмма с зонами ответственности">'+zoneSvgInner(edit)+'</svg>'}
@@ -741,26 +754,29 @@ function zDock(){const em=getEmps(),zs=getZones(),sel=zs.find(z=>z.id===S.ui.zSe
  return '<div class="zdock">'+em.map(e=>{const n=zs.filter(z=>zOwner(z)===e.id).length,col=empColor(e.id),on=sel&&zOwner(sel)===e.id,brush=S.ui.zPaint===e.id;
   return '<button class="ztok'+(on?' on':'')+(brush?' brush':'')+'" data-tok="'+esc(e.id)+'" style="--c:'+col+'"><span class="ztav">'+avatar(e,46)+'</span><b>'+esc(e.name)+'</b><small>'+(brush?'кисть включена':n+' '+pl(n))+'</small></button>'}).join('')+'</div>'}
 function zInfo(edit){const zs=getZones(),z=zs.find(q=>q.id===S.ui.zSel);
- if(S.ui.zPaint){const e=getEmps().find(x=>x.id===S.ui.zPaint);return '<div class="note zbrush" style="--c:'+empColor(S.ui.zPaint)+'"><b>Кисть: '+esc(e?e.name:'')+'.</b> Нажимай на объекты, и они станут его зоной. Чтобы выключить, нажми на его карточку ещё раз.</div>'}
- if(!z)return '<div class="note">'+(edit?'Нажми на объект, чтобы править его форму: тяни кружки по углам, белые точки на сторонах добавляют новый угол.':'Нажми на объект (стол, стойку, остров), потом на сотрудника ниже. Или нажми на сотрудника, чтобы включить «кисть», и закрашивай объекты. Можно и перетащить сотрудника пальцем на объект.')+'</div>';
- let h='<div class="card zinfo" style="--c:'+empColor(zOwner(z))+'"><h3>'+esc(z.name||'Объект')+'</h3><p class="muted" style="margin:0 0 4px">'+(zOwnerName(z)?'Отвечает: <b>'+esc(zOwnerName(z))+'</b>':'Ответственный не назначен')+'</p>';
- if(edit){h+='<div class="srow"><input class="grow" value="'+esc(z.name||'')+'" data-ch="zName" data-id="'+esc(z.id)+'" placeholder="Название объекта" aria-label="Название объекта"></div>'+
-  '<div class="row-gap" style="margin-top:10px">'+(z.pk?'<button class="btn ghost" data-act="zReset">Вернуть форму</button>':'')+'<button class="btn '+(S.arm==='zdel'+z.id?'danger':'ghost')+'" data-act="zDel">'+(S.arm==='zdel'+z.id?'Точно удалить':'Удалить объект')+'</button></div>'}
- else h+='<div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zClear">Снять ответственного</button></div>';
+ if(S.ui.zPaint){const e=getEmps().find(x=>x.id===S.ui.zPaint);return '<div class="note zbrush" style="--c:'+empColor(S.ui.zPaint)+'"><b>Кисть: '+esc(e?e.name:'')+'.</b> Нажимай на зоны и объекты, и они станут его. Чтобы выключить, нажми на его карточку ещё раз.</div>'}
+ if(!z)return '<div class="note">'+(edit?'Нажми на зону (цветной прямоугольник) или объект. Тяни за белые кружки и полоски по краям: сторона сдвигается, а фигура остаётся ровным прямоугольником. Саму фигуру можно двигать пальцем.':'Нажми на зону или объект, потом на сотрудника ниже. Объекты внутри зоны отвечают тому же сотруднику. Или нажми на сотрудника, чтобы включить «кисть». Ещё можно перетащить сотрудника пальцем на зону.')+'</div>';
+ const zn=isZone(z),own=zOwnerName(z);
+ let h='<div class="card zinfo" style="--c:'+empColor(zOwner(z))+'"><h3>'+(zn?'Зона: ':'')+esc(z.name||(zn?'Зона':'Объект'))+'</h3><p class="muted" style="margin:0 0 4px">'+(own?'Отвечает: <b>'+esc(own)+'</b>'+(!zn&&!z.emp?' (по зоне)':''):'Ответственный не назначен')+'</p>';
+ if(edit){h+='<div class="srow"><input class="grow" value="'+esc(z.name||'')+'" data-ch="zName" data-id="'+esc(z.id)+'" placeholder="Название" aria-label="Название"></div>'+
+  '<div class="row-gap" style="margin-top:10px">'+(z.pk?'<button class="btn ghost" data-act="zReset">Вернуть форму</button>':'')+'<button class="btn '+(S.arm==='zdel'+z.id?'danger':'ghost')+'" data-act="zDel">'+(S.arm==='zdel'+z.id?'Точно удалить':'Удалить')+'</button></div>'}
+ else if(z.emp&&!zn)h+='<div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zClear">Снова как у зоны</button></div>';
+ else if(zn&&z.emp)h+='<div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zClear">Снять ответственного</button></div>';
  return h+'</div>'}
 function zList(){const zs=getZones(),em=getEmps();if(!zs.length)return '';
  const none=zs.filter(z=>!em.find(e=>e.id===zOwner(z)));
- return '<div class="card"><h3>Кто за что отвечает</h3>'+em.map(e=>{const mine=zs.filter(z=>zOwner(z)===e.id);
-  return '<div class="zgrp" style="--c:'+empColor(e.id)+'"><div class="zgh"><i class="zdot" style="background:'+empColor(e.id)+'"></i><button class="chip" data-act="emp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button><span class="muted">'+mine.length+'</span></div>'+
-   '<div class="zobjs">'+(mine.map(z=>'<button class="zo'+(S.ui.zSel===z.id?' on':'')+'" data-act="zPick" data-id="'+esc(z.id)+'">'+esc(z.name||'Объект')+'</button>').join('')||'<span class="muted">пока ничего</span>')+'</div></div>'}).join('')+
-  (none.length?'<div class="zgrp" style="--c:'+ZNONE+'"><div class="zgh"><i class="zdot" style="background:'+ZNONE+'"></i><b>Без ответственного</b><span class="muted">'+none.length+'</span></div><div class="zobjs">'+none.map(z=>'<button class="zo" data-act="zPick" data-id="'+esc(z.id)+'">'+esc(z.name||'Объект')+'</button>').join('')+'</div></div>':'')+'</div>'}
+ const chips=a=>a.map(z=>'<button class="zo'+(isZone(z)?' zz':'')+(S.ui.zSel===z.id?' on':'')+'" data-act="zPick" data-id="'+esc(z.id)+'">'+(isZone(z)?'▭ ':'')+esc(z.name||'Объект')+'</button>').join('');
+ const srt=a=>a.slice().sort((x,y)=>isZone(y)-isZone(x)||String(x.name).localeCompare(String(y.name),'ru'));
+ return '<div class="card"><h3>Кто за что отвечает</h3>'+em.map(e=>{const mine=srt(zs.filter(z=>zOwner(z)===e.id));
+  return '<div class="zgrp" style="--c:'+empColor(e.id)+'"><div class="zgh"><i class="zdot" style="background:'+empColor(e.id)+'"></i><button class="chip" data-act="emp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button><span class="muted">'+mine.length+'</span></div><div class="zobjs">'+(chips(mine)||'<span class="muted">пока ничего</span>')+'</div></div>'}).join('')+
+  (none.length?'<div class="zgrp" style="--c:'+ZNONE+'"><div class="zgh"><i class="zdot" style="background:'+ZNONE+'"></i><b>Без ответственного</b><span class="muted">'+none.length+'</span></div><div class="zobjs">'+chips(srt(none))+'</div></div>':'')+'</div>'}
 function zPanels(){const edit=!!S.ui.zEdit;return zDock()+zInfo(edit)+zList()}
 function viewZones(){
  const zs=getZones(),edit=!!S.ui.zEdit;
- if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я расставлю на ней все объекты (столы, острова, стойки) и разложу их между Іван, Артем, Ілля и Ян.</p><button class="btn" data-act="zPreset">Загрузить объекты с планограммы</button></div>'}
+ if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я нарисую на ней зоны (цветные прямоугольники) Іван, Артем, Ілля и Ян и разложу по ним объекты: столы, острова, стойки, колонны.</p><button class="btn" data-act="zPreset">Загрузить зоны и объекты с планограммы</button></div>'}
  let h='<div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button></div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button></div></div>';
- if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd">+ Объект</button><button class="btn ghost" data-act="zAdd" data-r="1">+ Круглый</button><button class="btn ghost" data-act="zPreset">Добавить недостающие с планограммы</button></div>';
+ if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button></div>';
  return h+'<div id="zpanels">'+zPanels()+'</div>'}
 function zLegend(){return getEmps().map(e=>'<span><i style="background:'+empColor(e.id)+'"></i>'+esc(e.name)+'</span>').join('')}
 function zRefresh(){ // обновить без перерисовки всей страницы (сохраняет анимации)
@@ -782,20 +798,26 @@ function zAssign(zid,empId){const z=getZones().find(q=>q.id===zid);if(!z)return;
  if(zOwner(z)===empId)return;z.emp=empId;saveZone(z);zRefresh();zFull();zFx(zid,empColor(empId));
  toast((zOwnerName(z)||'Никто')+' → '+(z.name||'объект'))}
 function zRotate(){const zs=getZones();const owners=getEmps().filter(e=>zs.some(z=>zOwner(z)===e.id)).map(e=>e.id);if(owners.length<2){toast('Нужно хотя бы два сотрудника с объектами');return}
- zs.forEach(z=>{const i=owners.indexOf(zOwner(z));if(i>=0){z.emp=owners[(i+1)%owners.length];saveZone(z)}});
+ zs.forEach(z=>{if(!isZone(z)&&!z.emp)return;const i=owners.indexOf(zOwner(z));if(i>=0){z.emp=owners[(i+1)%owners.length];saveZone(z)}});
  S.ui.zSel=null;zRefresh();zFull();zs.filter(z=>zArea(z)>9000).slice(0,8).forEach((z,i)=>setTimeout(()=>zFx(z.id,empColor(zOwner(z))),i*120));toast('Все сдвинулись на одну зону по кругу')}
 function zPreset(){const dd=D();dd.zones=dd.zones||[];let made=0;
  dd.zones.filter(z=>OLD_BIG.includes(z.pk)).forEach(z=>delZoneDb(z.id));dd.zones=dd.zones.filter(z=>!OLD_BIG.includes(z.pk));
  const colorOf={'Іван':0,'Артем':1,'Ілля':2,'Ян':3},seen={};
- PLAN_ZONES.forEach(pz=>{const owner=guessEmp(pz.who);let z=dd.zones.find(q=>q.pk===pz.k);
-  if(!z){z={id:zid(pz.k),pk:pz.k,name:pz.name,pts:pz.pts.slice(),emp:owner||''};dd.zones.push(z);saveZone(z);made++}
-  const e=owner&&dd.emps.find(x=>x.id===owner);if(e&&!seen[owner]){seen[owner]=1;if(e.zcol!==colorOf[pz.who]){e.zcol=colorOf[pz.who];saveEmp(e)}}});
- if(!S.demo)S.zones=dd.zones;S.ui.zSel=null;S._keep=true;render();toast(made?'Добавлено объектов: '+made:'Все объекты уже на месте')}
+ PLAN_AREAS.forEach(pa=>{const owner=guessEmp(pa.who);let z=dd.zones.find(q=>q.pk===pa.k&&isZone(q));
+  if(!z){z={id:zaid(pa.k),pk:pa.k,kind:'zone',name:pa.name,pts:areaPts(pa.r),emp:owner||''};dd.zones.push(z);saveZone(z);made++}
+  const e=owner&&dd.emps.find(x=>x.id===owner);if(e&&!seen[owner]){seen[owner]=1;if(e.zcol!==colorOf[pa.who]){e.zcol=colorOf[pa.who];saveEmp(e)}}});
+ PLAN_ZONES.forEach(pz=>{let z=dd.zones.find(q=>q.pk===pz.k&&!isZone(q));
+  if(!z){z={id:zid(pz.k),pk:pz.k,kind:'obj',name:pz.name,pts:pz.pts.slice(),emp:''};dd.zones.push(z);saveZone(z);made++}
+  else if(!z.kind){z.kind='obj';z.emp='';saveZone(z)}});
+ if(!S.demo)S.zones=dd.zones;S.ui.zSel=null;S._keep=true;render();toast(made?'Добавлено: '+made:'Всё уже на месте')}
 function saveZone(z){if(S.demo)return;if(live()){const b=clone(z);delete b.id;qWrite('zones/'+z.id,()=>S.db.doc('zones/'+z.id).set(b))}}
 function delZoneDb(id){if(live())qWrite('zones/'+id,()=>S.db.doc('zones/'+id).delete())}
 /* --- указатели: перемещение, углы, зум, перетаскивание сотрудников --- */
 let zd=null;const zptrs=new Map();let zpinch=null;
 function zpt(ev){const svg=$('#zsvg');const r=svg.getBoundingClientRect(),b=zvb();return{x:b.x+(ev.clientX-r.left)*b.w/r.width,y:b.y+(ev.clientY-r.top)*b.h/r.height,k:b.w/r.width}}
+function zLines(skip){const xs=[],ys=[];getZones().forEach(q=>{if(q.id===skip.id)return;const b=zBox(q);xs.push(b[0],b[2]);ys.push(b[1],b[3])});return{xs,ys}}
+function zSnap(v,lines,tol){let best=null,bd=tol;lines.forEach(l=>{const d=Math.abs(l-v);if(d<=bd){bd=d;best=l}});return best==null?Math.round(v/5)*5:best}
+function zMap(pts,o,n){const w=o[2]-o[0]||1,h=o[3]-o[1]||1,out=[];for(let i=0;i<pts.length;i+=2){out.push(Math.round(n[0]+(pts[i]-o[0])/w*(n[2]-n[0])),Math.round(n[1]+(pts[i+1]-o[1])/h*(n[3]-n[1])))}return out}
 document.addEventListener('pointerdown',e=>{
  const tok=e.target.closest&&e.target.closest('[data-tok]');
  if(tok&&$('#zsvg')){zd={mode:'tok',tok:tok.dataset.tok,id:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false,el:tok};return}
@@ -804,11 +826,9 @@ document.addEventListener('pointerdown',e=>{
  try{svg.setPointerCapture(e.pointerId)}catch(_){}
  if(zptrs.size===2){const [a,b]=[...zptrs.values()];zpinch={d:Math.hypot(a.x-b.x,a.y-b.y),w:zvb().w,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};zd=null;return}
  const p=zpt(e),edit=!!S.ui.zEdit,sel=getZones().find(z=>z.id===S.ui.zSel);
- const vt=e.target.closest('[data-v]'),md=e.target.closest('[data-m]'),zg=e.target.closest('[data-z]');
- if(edit&&sel&&vt){zd={mode:'vtx',z:sel,i:+vt.dataset.v,id:e.pointerId,moved:false};e.preventDefault();return}
- if(edit&&sel&&md){const i=+md.dataset.m,P=sel.pts,j=(i*2+2)%P.length;P.splice(i*2+2,0,Math.round((P[i*2]+P[j])/2),Math.round((P[i*2+1]+P[j+1])/2));
-  zd={mode:'vtx',z:sel,i:i+1,id:e.pointerId,moved:true};zFull();e.preventDefault();return}
- if(zg){const z=getZones().find(q=>q.id===zg.dataset.z);zd={mode:edit?'move':'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),moved:false,k:p.k};
+ const eh=e.target.closest('[data-e]'),zg=e.target.closest('[data-z]');
+ if(edit&&sel&&eh){zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k};e.preventDefault();return}
+ if(zg){const z=getZones().find(q=>q.id===zg.dataset.z);zd={mode:edit?'move':'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),ob:zBox(z),moved:false,k:p.k};
   if(edit&&S.ui.zSel!==z.id){S.ui.zSel=z.id;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
  zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false}});
 document.addEventListener('pointermove',e=>{
@@ -828,9 +848,15 @@ document.addEventListener('pointermove',e=>{
   if(zd.moved&&S.zv){S.zv={x:v.x-dx*v.w/r.width,y:v.y-dy*v.w/r.width,w:v.w};zclamp();zApplyView()}return}
  const p=zpt(e);
  if(zd.mode==='tap'){if(Math.hypot(e.clientX-zd.sxp,e.clientY-zd.syp)>6){zd.mode='pan';zd.moved=false;zd.sxp=e.clientX;zd.syp=e.clientY;zd.v0=Object.assign({},zvb())}return}
- if(zd.mode==='move'){const dx=Math.round(p.x-zd.sx),dy=Math.round(p.y-zd.sy);if(!zd.moved&&Math.hypot(dx,dy)<8*zd.k)return;zd.moved=true;
-  const P=zd.z.pts;for(let i=0;i<P.length;i+=2){P[i]=Math.max(0,Math.min(PLAN.w,zd.orig[i]+dx));P[i+1]=Math.max(0,Math.min(PLAN.h,zd.orig[i+1]+dy))}zFull();return}
- if(zd.mode==='vtx'){const P=zd.z.pts;P[zd.i*2]=Math.max(0,Math.min(PLAN.w,Math.round(p.x)));P[zd.i*2+1]=Math.max(0,Math.min(PLAN.h,Math.round(p.y)));zd.moved=true;zFull()}});
+ const L=zLines(zd.z),tol=zd.k*10;
+ if(zd.mode==='move'){const dx=p.x-zd.sx,dy=p.y-zd.sy;if(!zd.moved&&Math.hypot(dx,dy)<8*zd.k)return;zd.moved=true;const o=zd.ob,w=o[2]-o[0],h=o[3]-o[1];
+  const sx=(a,b)=>{const l=zSnap(o[0]+dx,L.xs,tol),r=zSnap(o[2]+dx,L.xs,tol);const dl=Math.abs(l-(o[0]+dx)),dr=Math.abs(r-(o[2]+dx));return dl<=dr&&dl<=tol?l:(dr<=tol?r-w:Math.round((o[0]+dx)/5)*5)};
+  const sy=()=>{const t=zSnap(o[1]+dy,L.ys,tol),b=zSnap(o[3]+dy,L.ys,tol);const dt=Math.abs(t-(o[1]+dy)),db=Math.abs(b-(o[3]+dy));return dt<=db&&dt<=tol?t:(db<=tol?b-h:Math.round((o[1]+dy)/5)*5)};
+  const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);zFull();return}
+ if(zd.mode==='edge'){const o=zd.ob.slice(),d=zd.dir,min=30;let[x0,y0,x1,y1]=o;
+  if(d.includes('w'))x0=Math.max(0,Math.min(zSnap(p.x,L.xs,tol),x1-min));if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zSnap(p.x,L.xs,tol),x0+min));
+  if(d.includes('n'))y0=Math.max(0,Math.min(zSnap(p.y,L.ys,tol),y1-min));if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zSnap(p.y,L.ys,tol),y0+min));
+  zd.moved=true;zd.z.pts=zMap(zd.orig,zd.ob,[x0,y0,x1,y1]);zFull()}});
 function zUp(e){
  zptrs.delete(e.pointerId);if(zptrs.size<2)zpinch=null;
  if(!zd||e.pointerId!==zd.id)return;const d=zd;zd=null;
@@ -841,14 +867,16 @@ function zUp(e){
   if(p&&S.ui.zPaint){zAssign(p.id,S.ui.zPaint);return}
   if(p){S.ui.zSel=S.ui.zSel===p.id?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();S.arm=null;return}
- if(d.mode==='move'||d.mode==='vtx'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}
+ if(d.mode==='move'||d.mode==='edge'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}
 document.addEventListener('pointerup',zUp);document.addEventListener('pointercancel',zUp);
 document.addEventListener('wheel',e=>{const svg=e.target.closest&&e.target.closest('#zsvg');if(!svg)return;e.preventDefault();
  const r=svg.getBoundingClientRect(),v=zvb(),f=e.deltaY<0?0.85:1.18,nw=Math.max(520,Math.min(PLAN.w,v.w*f)),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
  S.zv={x:v.x+(v.w-nw)*fx,y:v.y+(v.h-nw*PLAN.h/PLAN.w)*fy,w:nw};zclamp();zApplyView()},{passive:false});
-function zAdd(round){const dd=D();dd.zones=dd.zones||[];const b=zvb(),cx=Math.round(b.x+b.w/2),cy=Math.round(b.y+b.h/2),a=Math.round(Math.min(b.w,b.h)/8);
- let pts=[cx-a,cy-a,cx+a,cy-a,cx+a,cy+a,cx-a,cy+a];if(round){pts=[];for(let i=0;i<16;i++){const t=i/16*Math.PI*2;pts.push(Math.round(cx+a*Math.cos(t)),Math.round(cy+a*Math.sin(t)))}}
- const z={id:nid('z'),name:round?'Новый круглый объект':'Новый объект',pts,emp:''};dd.zones.push(z);if(!S.demo)S.zones=dd.zones;saveZone(z);S.ui.zSel=z.id;S._keep=true;render()}
+function zAdd(kind){const dd=D();dd.zones=dd.zones||[];const b=zvb(),cx=Math.round(b.x+b.w/2),cy=Math.round(b.y+b.h/2),u=Math.round(Math.min(b.w,b.h)/10);
+ const T={zone:['Новая зона',u*4,u*2.6,'zone'],col:['Колонна',u*0.9,u*0.9,'obj'],table:['Стол',u*2,u*1,'obj'],desk:['Стойка',u*3,u*0.8,'obj'],round:['Круглый объект',u*1.6,u*1.6,'obj']}[kind||'table'];
+ const w=T[1],h=T[2];let pts=[cx-w/2,cy-h/2,cx+w/2,cy-h/2,cx+w/2,cy+h/2,cx-w/2,cy+h/2].map(Math.round);
+ if(kind==='round'){pts=[];for(let i=0;i<20;i++){const t=i/20*Math.PI*2;pts.push(Math.round(cx+w/2*Math.cos(t)),Math.round(cy+h/2*Math.sin(t)))}}
+ const z={id:nid('z'),kind:T[3],name:T[0],pts,emp:''};dd.zones.push(z);if(!S.demo)S.zones=dd.zones;saveZone(z);S.ui.zSel=z.id;S._keep=true;render()}
 function zoomBtn(d){if(d===0){S.zv=null}else{const v=zvb(),nw=Math.max(520,Math.min(PLAN.w,v.w*(d>0?0.7:1.4))),nh=nw*PLAN.h/PLAN.w;S.zv={x:v.x+(v.w-nw)/2,y:v.y+(v.h-nh)/2,w:nw};zclamp()}zApplyView()}
 const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
 async function pdfZones(){
@@ -856,11 +884,11 @@ async function pdfZones(){
  const c=pdfFrame('Зоны ответственности','Расстановка на '+dLabel(dstr(new Date())),(g,W,H)=>{
   const sc=1100/PLAN.w,ox=70,oy=310,ph=PLAN.h*sc;
   if(img)g.drawImage(img,ox,oy,1100,ph);else{g.fillStyle='#f2f4f7';g.fillRect(ox,oy,1100,ph)}
-  zDrawOrder().forEach(z=>{const col=empColor(zOwner(z));g.beginPath();for(let i=0;i<z.pts.length;i+=2){const x=ox+z.pts[i]*sc,y=oy+z.pts[i+1]*sc;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();
-   g.fillStyle=col+'55';g.fill();g.strokeStyle=col;g.lineWidth=3;g.lineJoin='round';g.stroke();
+  zs.slice().sort((a,b)=>(isZone(b)-isZone(a))||(zArea(b)-zArea(a))).forEach(z=>{const col=empColor(zOwner(z));g.beginPath();for(let i=0;i<z.pts.length;i+=2){const x=ox+z.pts[i]*sc,y=oy+z.pts[i+1]*sc;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();
+   g.fillStyle=col+(isZone(z)?'33':'66');g.fill();g.strokeStyle=col;g.lineWidth=isZone(z)?6:3;g.lineJoin='round';g.stroke();
    });
   g.textAlign='left';g.textBaseline='alphabetic';
-  const em=getEmps();const rows=em.map(e=>{const mine=zs.filter(z=>zOwner(z)===e.id);return [{t:e.name,b:1,c:empColor(e.id)},{t:mine.map(z=>z.name).join(', ')||'—'}]});
+  const em=getEmps();const rows=em.map(e=>{const mine=zs.filter(z=>zOwner(z)===e.id).sort((a,b)=>isZone(b)-isZone(a));return [{t:e.name,b:1,c:empColor(e.id)},{t:mine.map(z=>(isZone(z)?'▭ ':'')+z.name).join(', ')||'—'}]});
   const none=zs.filter(z=>!em.find(e=>e.id===zOwner(z)));if(none.length)rows.push([{t:'Без ответственного',b:1,c:'#6b7480'},{t:none.map(z=>z.name).join(', ')}]);
   let y=drawTable(g,70,oy+ph+50,[{t:'Сотрудник',w:260},{t:'Объекты',w:840}],rows);g.fillStyle='#6b7480';g.font=F(500,22);g.textAlign='left';g.fillText('Цвет на схеме = ответственный за объект.',70,y+34)});
  savePdf(c,'Зоны ответственности '+dstr(new Date())+'.pdf')}

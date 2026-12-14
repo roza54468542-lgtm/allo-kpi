@@ -465,7 +465,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v13</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v14</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
@@ -712,7 +712,12 @@ const PLAN_AREAS=[
 const areaPts=r=>[r[0],r[1],r[2],r[1],r[2],r[3],r[0],r[3]];
 const OLD_BIG=['ivan','artem','illya','yan'];
 const zid=k=>'zo-'+k,zaid=k=>'za-'+k;
-const getZones=()=>(D().zones||[]).filter(z=>z&&z.pts&&z.pts.length>=6).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+const rectPts=b=>[b[0],b[1],b[2],b[1],b[2],b[3],b[0],b[3]].map(Math.round);
+const isRect=p=>p.length===8&&p[0]===p[6]&&p[2]===p[4]&&p[1]===p[3]&&p[5]===p[7];
+const ZFIXED={};
+function zFixRect(z){if(z.kind!=='zone'||isRect(z.pts))return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<z.pts.length;i+=2){x0=Math.min(x0,z.pts[i]);x1=Math.max(x1,z.pts[i]);y0=Math.min(y0,z.pts[i+1]);y1=Math.max(y1,z.pts[i+1])}
+ z.pts=rectPts([x0,y0,x1,y1]);if(!ZFIXED[z.id]){ZFIXED[z.id]=1;setTimeout(()=>{try{saveZone(z)}catch(_){}},400)}}
+const getZones=()=>(D().zones||[]).filter(z=>z&&z.pts&&z.pts.length>=6&&(zFixRect(z),true)).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
 const isZone=z=>z.kind==='zone';
 const zt=z=>z.t||(isZone(z)?'zone':'furn');
 const ownable=z=>isZone(z)||zt(z)==='furn';
@@ -831,12 +836,16 @@ function delZoneDb(id){if(live())qWrite('zones/'+id,()=>S.db.doc('zones/'+id).de
 let zd=null;const zptrs=new Map();let zpinch=null;
 function zpt(ev){const svg=$('#zsvg');const r=svg.getBoundingClientRect(),b=zvb();return{x:b.x+(ev.clientX-r.left)*b.w/r.width,y:b.y+(ev.clientY-r.top)*b.h/r.height,k:b.w/r.width}}
 // Ребро зоны прилипает к границам предметов (только мебель), которые лежат на пути ребра.
-function zObjSnap(dir,v,box,self){const cand=[];const [x0,y0,x1,y1]=box;
+function zObjSnap(dir,v,box,self){const [x0,y0,x1,y1]=box,H=dir==='e'||dir==='w',cand=[];
  getZones().forEach(q=>{if(q.id===self.id||zt(q)!=='furn')return;const b=zBox(q);
-  const ovY=b[3]>y0&&b[1]<y1,ovX=b[2]>x0&&b[0]<x1;
-  if(dir==='e'&&ovY)cand.push(b[2]);if(dir==='w'&&ovY)cand.push(b[0]);
-  if(dir==='s'&&ovX)cand.push(b[3]);if(dir==='n'&&ovX)cand.push(b[1])});
+  const lo=H?b[1]:b[0],hi=H?b[3]:b[2],a0=H?y0:x0,a1=H?y1:x1,ov=Math.min(hi,a1)-Math.max(lo,a0);
+  if(ov<(hi-lo)*0.5)return; // предмет должен реально лежать в полосе зоны
+  (H?[b[0],b[2]]:[b[1],b[3]]).forEach(c=>cand.push(c))});
  if(!cand.length)return Math.round(v/5)*5;let best=cand[0];cand.forEach(c=>{if(Math.abs(c-v)<Math.abs(best-v))best=c});return best}
+const ZCUR={},ZTW={};
+function zTween(z,tgt,done){if(ZTW[z.id])cancelAnimationFrame(ZTW[z.id]);
+ const step=()=>{const c=ZCUR[z.id]||zBox(z);let fin=true;const n=c.map((v,i)=>{const dv=tgt[i]-v;if(Math.abs(dv)<0.6)return tgt[i];fin=false;return v+dv*0.3});
+  ZCUR[z.id]=n;z.pts=n.map(Math.round);z.pts=rectPts(n);zFull();if(fin){ZTW[z.id]=0;delete ZCUR[z.id];z.pts=rectPts(tgt);zFull();done&&done()}else ZTW[z.id]=requestAnimationFrame(step)};step()}
 function zLines(skip){const xs=[],ys=[];getZones().forEach(q=>{if(q.id===skip.id)return;const b=zBox(q);xs.push(b[0],b[2]);ys.push(b[1],b[3])});return{xs,ys}}
 function zSnap(v,lines,tol){let best=null,bd=tol;lines.forEach(l=>{const d=Math.abs(l-v);if(d<=bd){bd=d;best=l}});return best==null?Math.round(v/5)*5:best}
 function zMap(pts,o,n){const w=o[2]-o[0]||1,h=o[3]-o[1]||1,out=[];for(let i=0;i<pts.length;i+=2){out.push(Math.round(n[0]+(pts[i]-o[0])/w*(n[2]-n[0])),Math.round(n[1]+(pts[i+1]-o[1])/h*(n[3]-n[1])))}return out}
@@ -849,7 +858,7 @@ document.addEventListener('pointerdown',e=>{
  if(zptrs.size===2){const [a,b]=[...zptrs.values()];zpinch={d:Math.hypot(a.x-b.x,a.y-b.y),w:zvb().w,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};zd=null;return}
  const p=zpt(e),edit=!!S.ui.zEdit,sel=getZones().find(z=>z.id===S.ui.zSel);
  const eh=e.target.closest('[data-e]'),zg=e.target.closest('[data-z]');
- if(edit&&sel&&eh){zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k};e.preventDefault();return}
+ if(edit&&sel&&eh){zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k,p0:p};e.preventDefault();return}
  if(zg){let z=getZones().find(q=>q.id===zg.dataset.z);
   if(edit&&!S.ui.zInt&&z&&!isZone(z)){const b=zBox(z),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;z=getZones().filter(q=>isZone(q)&&inPoly(cx,cy,q.pts)).sort((a,c)=>zArea(a)-zArea(c))[0]||null;
    if(!z){zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false};return}}
@@ -878,10 +887,12 @@ document.addEventListener('pointermove',e=>{
   const sx=(a,b)=>{const l=zSnap(o[0]+dx,L.xs,tol),r=zSnap(o[2]+dx,L.xs,tol);const dl=Math.abs(l-(o[0]+dx)),dr=Math.abs(r-(o[2]+dx));return dl<=dr&&dl<=tol?l:(dr<=tol?r-w:Math.round((o[0]+dx)/5)*5)};
   const sy=()=>{const t=zSnap(o[1]+dy,L.ys,tol),b=zSnap(o[3]+dy,L.ys,tol);const dt=Math.abs(t-(o[1]+dy)),db=Math.abs(b-(o[3]+dy));return dt<=db&&dt<=tol?t:(db<=tol?b-h:Math.round((o[1]+dy)/5)*5)};
   const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);zFull();return}
- if(zd.mode==='edge'){const o=zd.ob.slice(),d=zd.dir,min=30;let[x0,y0,x1,y1]=o;
-  if(d.includes('w'))x0=Math.max(0,Math.min(zObjSnap('w',p.x,[x0,y0,x1,y1],zd.z),x1-min));if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zObjSnap('e',p.x,[x0,y0,x1,y1],zd.z),x0+min));
-  if(d.includes('n'))y0=Math.max(0,Math.min(zObjSnap('n',p.y,[x0,y0,x1,y1],zd.z),y1-min));if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zObjSnap('s',p.y,[x0,y0,x1,y1],zd.z),y0+min));
-  zd.moved=true;zd.z.pts=zMap(zd.orig,zd.ob,[x0,y0,x1,y1]);zFull()}});
+ if(zd.mode==='edge'){const o=zd.ob,d=zd.dir,min=40,dx=p.x-zd.p0.x,dy=p.y-zd.p0.y;let[x0,y0,x1,y1]=o;
+  if(d.includes('n'))y0=Math.max(0,Math.min(zObjSnap('n',o[1]+dy,[x0,y0,x1,y1],zd.z),y1-min));
+  if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zObjSnap('s',o[3]+dy,[x0,y0,x1,y1],zd.z),y0+min));
+  if(d.includes('w'))x0=Math.max(0,Math.min(zObjSnap('w',o[0]+dx,[x0,y0,x1,y1],zd.z),x1-min));
+  if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zObjSnap('e',o[2]+dx,[x0,y0,x1,y1],zd.z),x0+min));
+  zd.moved=true;zd.tgt=[x0,y0,x1,y1];zTween(zd.z,zd.tgt)}});
 function zUp(e){
  zptrs.delete(e.pointerId);if(zptrs.size<2)zpinch=null;
  if(!zd||e.pointerId!==zd.id)return;const d=zd;zd=null;
@@ -892,6 +903,7 @@ function zUp(e){
   if(p&&S.ui.zPaint){zAssign(p.id,S.ui.zPaint);return}
   if(p){S.ui.zSel=S.ui.zSel===p.id?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();S.arm=null;return}
+ if(d.mode==='edge'&&d.moved&&d.tgt){zTween(d.z,d.tgt,()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
  if(d.mode==='move'||d.mode==='edge'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}
 document.addEventListener('pointerup',zUp);document.addEventListener('pointercancel',zUp);
 document.addEventListener('wheel',e=>{const svg=e.target.closest&&e.target.closest('#zsvg');if(!svg)return;e.preventDefault();

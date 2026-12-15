@@ -1,3 +1,4 @@
+const APP_VER='v19';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -409,7 +410,7 @@ const SUBS=[['staff','Сотрудники'],['kpis','Показатели'],['p
 function viewSettings(){
  let h='<div class="subs chips" role="tablist">'+SUBS.map(s=>'<button class="chip'+(S.ui.set===s[0]?' on':'')+'" data-act="goset" data-v="'+s[0]+'">'+s[1]+'</button>').join('')+'</div>';
  if(S.demo)h+='<div class="note">Это пример. Изменения здесь не попадают в твою базу. <button class="btn ghost" data-act="demo" data-v="0">Выйти из примера</button></div>';
- return h+({staff:secStaff,kpis:secKpis,plans:secPlans,look:secLook,access:secAccess}[S.ui.set]||secStaff)()}
+ return h+({staff:secStaff,kpis:secKpis,plans:secPlans,look:secLook,access:secAccess}[S.ui.set]||secStaff)()+'<p class="muted" style="text-align:center;font-size:11px;opacity:.6;margin:18px 0 4px">версия '+APP_VER+'</p>'}
 function secStaff(){
  const all=D().emps.slice().sort((a,b)=>(a.order||0)-(b.order||0));const act=all.filter(e=>e.active!==false),arch=all.filter(e=>e.active===false);
  let h='<div class="card"><h3>Сотрудники</h3>'+(act.length?'':'<p class="muted">Пока никого. Добавь первого ниже.</p>')+
@@ -465,7 +466,7 @@ function viewLock(){
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
    '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
- return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">v18</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
+ return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">'+APP_VER+'</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';

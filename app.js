@@ -1,4 +1,4 @@
-const APP_VER='v40';
+const APP_VER='v41';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -683,8 +683,8 @@ async function loadReportFile(f){
   const pr=parseReport(rows);
   const saved=(S.cfg&&S.cfg.repMap)||{},savedE=(S.cfg&&S.cfg.repEmp)||{};const kp=getKpis().filter(k=>k.kind!=='ratio');
   const kpn=(re,re2)=>{const x=kp.find(q=>re.test(q.name)&&re2.test(q.name));return x?x.id:''};
-  const auto=hl=>{if(/^м[іи]гр/.test(hl))return kpn(/нкп/i,/київстар|киевстар|кс|ks/i)||kpn(/нкп/i,/./)||'nkp';if(/нкп/.test(hl)){if(/вф|vf|водаф/.test(hl))return kpn(/нкп/i,/водаф|вф|vodaf|vf/i)||kpn(/нкп/i,/./)||'nkp';if(/кс|київстар|киевстар/.test(hl))return '__skip'}if(/серв[іи]с/.test(hl)&&hl.indexOf('%')>=0)return 'servpct';return ''};
-  const fixed=!!(S.cfg&&S.cfg.repMapV27);
+  const auto=hl=>{if(/^м[іи]гр/.test(hl))return kpn(/нкп/i,/київстар|киевстар|кс|ks/i)||kpn(/нкп/i,/./)||'nkp';if(/нкп/.test(hl)){if(/вф|vf|водаф/.test(hl))return kpn(/нкп/i,/водаф|вф|vodaf|vf/i)||kpn(/нкп/i,/./)||'nkp';if(/кс|київстар|киевстар/.test(hl))return kpn(/нкп/i,/київстар|киевстар|кс|ks/i)||kpn(/нкп/i,/./)||'nkp'}if(/серв[іи]с/.test(hl)&&hl.indexOf('%')>=0)return 'servpct';return ''};
+  const fixed=!!(S.cfg&&S.cfg.repMapV40);
   const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');const au=auto(hl);let k;if(!fixed&&(au||/нкп|^м[іи]гр/.test(hl)))k=au;else{k=saved[hKey(h)];if(!kp.find(x=>x.id===k))k=au}if(k==='__skip')k='';return kp.find(x=>x.id===k)?k:''});
   const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
   S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap,cum:!(S.cfg&&S.cfg.repCum===false)});
@@ -698,7 +698,7 @@ function viewImport(){
  h+='<div class="card"><h3>Цифры в отчёте</h3><div class="srow"><select class="grow" data-ch="repCum" aria-label="За что цифры в отчёте"><option value="1"'+(R.cum?' selected':'')+'>Накопительно с начала месяца</option><option value="0"'+(R.cum?'':' selected')+'>За один день</option></select></div><p class="muted" style="margin:6px 0 0">'+(R.cum?'Штуки (НКП, МНП) приложение само разнесёт по дням: сегодняшняя цифра минус прошлый загруженный отчёт этого месяца. Проценты запоминаются как последнее значение месяца.':'Каждая цифра считается дневной, штуки складываются за месяц.')+'</p></div>';
  h+='<div class="card"><h3>Кто есть кто</h3><p class="muted" style="margin:0 0 6px">Нашёл в файле '+R.emps.length+' чел. по ТТ '+R.code+'.</p>'+R.emps.map((e,i)=>
   '<div class="srow"><span class="grow">'+esc(e.name)+'</span><select data-ch="repEmp" data-i="'+i+'" aria-label="Сотрудник для '+esc(e.name)+'"><option value="">Не загружать</option>'+em.map(x=>'<option value="'+esc(x.id)+'"'+(R.empMap[i]===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
- h+='<div class="card"><h3>Куда занести колонки</h3><p class="muted" style="margin:0 0 6px">Несколько колонок можно отправить в один показатель, они сложатся: «Мігр. КС» (это НКП Київстар) идёт в НКП Київстар, «НКП ВФ» в НКП Водафон, колонка «НКП КС» остаётся справкой. МНП в отчёте не берём, его добавляй вручную кнопкой «+».</p>'+
+ h+='<div class="card"><h3>Куда занести колонки</h3><p class="muted" style="margin:0 0 6px">Несколько колонок можно отправить в один показатель, они сложатся: «Мігр. КС» и «НКП КС» складываются в НКП Київстар, «НКП ВФ» идёт в НКП Водафон. МНП в отчёте не берём, его добавляй вручную кнопкой «+».</p>'+
   R.headers.map((c,i)=>'<div class="srow"><div class="grow"><b>'+esc(c)+'</b><small style="display:block" class="muted">итог ТТ: '+fv(c,R.total?R.total[i]:null)+'</small></div><select data-ch="repCol" data-i="'+i+'" aria-label="Показатель для '+esc(c)+'"><option value="">Справка</option>'+kp.map(k=>'<option value="'+esc(k.id)+'"'+(R.colMap[i]===k.id?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
  h+='<div class="row-gap"><button class="btn" data-act="repSave">Сохранить в приложение</button><button class="btn ghost" data-act="repCancel">Отмена</button></div>';
  return h}
@@ -719,7 +719,7 @@ function repSave(){
  const cm=Object.assign({},(S.cfg&&S.cfg.repMap)||{}),em=Object.assign({},(S.cfg&&S.cfg.repEmp)||{});
  R.headers.forEach((h,i)=>{if(R.colMap[i])cm[hKey(h)]=R.colMap[i];else delete cm[hKey(h)]});
  R.emps.forEach((e,i)=>{if(R.empMap[i])em[normName(e.name)]=R.empMap[i]});
- saveCfg({repMap:cm,repEmp:em,repMapV27:true});
+ saveCfg({repMap:cm,repEmp:em,repMapV40:true});
  S.ui.date=date;S.ui.ym=date.slice(0,7);S.rep=null;S._keep=true;render();toast('Загружено: '+n+' сотр.')}
 function saveReport(date,eid,headers,vals){const id=date+'_'+eid,doc={d:date,e:eid,month:date.slice(0,7),h:headers.slice(),c:vals.map(v=>v==null?null:v)};
  D().reports=D().reports||{};D().reports[id]=doc;if(live())qWrite('reports/'+id,()=>S.db.doc('reports/'+id).set(clone(doc)))}

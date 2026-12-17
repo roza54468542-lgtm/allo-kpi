@@ -1,4 +1,4 @@
-const APP_VER='v20';
+const APP_VER='v21';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -62,6 +62,7 @@ const DEF_KPIS=[
  {id:'lifecell',name:'Lifecell',group:'Телеком',kind:'sum'},
  {id:'kyivstar',name:'Київстар',group:'Телеком',kind:'sum'},
  {id:'tovary',name:'Товаров в чеке',group:'Чек',kind:'ratio'},
+ {id:'servpct',name:'Сервисы, %',group:'Сервисы',kind:'pct'},
  {id:'arx',name:'Страховка Арх',group:'Страхование',kind:'sum'},
  {id:'vuso',name:'Страховка ВУСО',group:'Страхование',kind:'sum'}];
 const NOW0=new Date();
@@ -81,16 +82,18 @@ const allLoaded=()=>Object.keys(S.loaded).every(k=>S.loaded[k]);
 function agg(k,empId,from,to){const E=D().entries;let a=0,b=0;
  for(const id in E){const x=E[id];if(!x||x.d<from||x.d>to)continue;if(empId&&x.e!==empId)continue;const r=x.v;if(!r)continue;a+=+r[k.id]||0;b+=+r[k.id+'__b']||0}
  return{a,b}}
-const factOf=(k,empId,from,to)=>{const x=agg(k,empId,from,to);return {f:k.kind==='ratio'?(x.b>0?x.a/x.b:0):x.a,has:x.a>0||x.b>0}};
+const isR=k=>k.kind==='ratio'||k.kind==='pct';
+const fmtK=(k,v)=>v==null?'—':(k.kind==='pct'?fmt(v)+'%':fmt(v));
+const factOf=(k,empId,from,to)=>{const x=agg(k,empId,from,to);return {f:k.kind==='pct'?(x.b>0?100*x.a/x.b:0):isR(k)?(x.b>0?x.a/x.b:0):x.a,has:x.a>0||x.b>0}};
 function planDoc(ym){const P=D().plans;if(P[ym])return P[ym];const ks=Object.keys(P).filter(x=>x<ym).sort();return ks.length?P[ks[ks.length-1]]:{}}
 const planRaw=(ym,scope,kid)=>{const p=planDoc(ym);return scope==='store'?(p.store&&p.store[kid]):(p.emp&&p.emp[scope]&&p.emp[scope][kid])};
 function getPlan(ym,empId,k){const days=dim(ym);
- const norm=r=>{if(!r)return null;let m=+r.m||0,d=+r.d||0;if(k.kind==='ratio'){const t=m||d;return t>0?{m:t,d:t}:null}
+ const norm=r=>{if(!r)return null;let m=+r.m||0,d=+r.d||0;if(isR(k)){const t=m||d;return t>0?{m:t,d:t}:null}
   if(!m&&d)m=d*days;if(!d&&m)d=m/days;return m>0?{m,d}:null};
  if(empId)return norm(planRaw(ym,empId,k.id));
  const s=norm(planRaw(ym,'store',k.id));if(s)return s;
  let m=0,d=0,t=0,c=0;for(const e of getEmps()){const r=norm(planRaw(ym,e.id,k.id));if(r){m+=r.m;d+=r.d;t+=r.m;c++}}
- if(!c)return null;return k.kind==='ratio'?{m:t/c,d:t/c}:{m,d}}
+ if(!c)return null;return isR(k)?{m:t/c,d:t/c}:{m,d}}
 function calc(k,empId,mode,ym,date){
  const now=new Date(),cur=ymOf(now),last=dim(ym);
  const passed=ym===cur?now.getDate():(ym<cur?last:0);
@@ -101,7 +104,7 @@ function calc(k,empId,mode,ym,date){
  const r=factOf(k,empId,from,to);const fact=r.f;
  const pct=plan>0?fact/plan:null;
  let forecast=null,remaining=null;
- if(k.kind==='ratio'){if(mode==='month')forecast=fact}
+ if(isR(k)){if(mode==='month')forecast=fact}
  else if(mode==='month'){forecast=passed>0?fact/passed*last:0;remaining=plan>0?Math.max(0,plan-fact):null}
  else remaining=plan>0?Math.max(0,plan-fact):null;
  const fpct=(plan>0&&forecast!=null)?forecast/plan:null;
@@ -223,6 +226,7 @@ function startAuth(){
   if(u){S.user=u;S.unlocked=true;S.lerr='';if(!started){started=true;initDb(makeDb())}render()}
   else{if(started){location.reload();return}S.user=null;S.unlocked=false;render()}})}
 
+function ensurePct(){if(S.demo||!live()||(S.cfg&&S.cfg.pctSeeded)||!S.kpis.length)return;if(!S.kpis.some(k=>k.id==='servpct')){const k={id:'servpct',name:'Сервисы, %',group:'Сервисы',kind:'pct',order:S.kpis.length};S.kpis.push(k);saveKpi(k)}saveCfg({pctSeeded:true})}
 let seeded=false;
 function seedIfEmpty(){if(seeded||S.demo||!live())return;seeded=true;
  if(S.cfg.seeded||S.kpis.length||S.emps.length)return;
@@ -236,7 +240,7 @@ async function initDb(db){
  if(!db){S.err='nodb';render();return}
  const timer=setTimeout(()=>{if(!allLoaded()){S.err='slow';rr()}},10000);
  const fail=e=>{clearTimeout(timer);diag('db',e);S.err='dberr';rr()};
- const done=k=>{S.loaded[k]=true;if(allLoaded()){clearTimeout(timer);if(S.err==='slow')S.err=null;seedIfEmpty()}
+ const done=k=>{S.loaded[k]=true;if(allLoaded()){clearTimeout(timer);if(S.err==='slow')S.err=null;seedIfEmpty();ensurePct()}
   if(!S.unlocked||k!=='cfg'||true)rr()};
  db.doc('app/config').onSnapshot(s=>{S.cfg=s.exists?Object.assign({},s.data()):{};done('cfg')},fail);
  db.collection('employees').onSnapshot(q=>{S.emps=q.docs.map(d=>Object.assign({id:d.id},d.data()));done('emps')},fail);
@@ -258,15 +262,16 @@ function buildDemo(){
  let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  const emps=['А','Б','В','Г'].map((n,i)=>({id:'de'+i,name:'Сотрудник '+n,order:i,active:true}));
  const kpis=DEF_KPIS.map((k,i)=>Object.assign({order:i},k));
- const MP={nastroyki:30,mnp:12,nkp:20,lifecell:25,kyivstar:25,tovary:2.4,arx:8,vuso:6};
+ const MP={nastroyki:30,mnp:12,nkp:20,lifecell:25,kyivstar:25,tovary:2.4,servpct:55,arx:8,vuso:6};
  const fac=[1.15,0.95,0.75,0.5];
  const plans={};const cur=ymOf(new Date());
  [addMonth(cur,-2),addMonth(cur,-1),cur].forEach(ym=>{const p={store:{},emp:{}};
-  kpis.forEach(k=>{if(k.kind==='ratio'){p.store[k.id]={m:MP[k.id]}}else p.store[k.id]={m:Math.round(MP[k.id]*4*0.9)}});
-  emps.forEach(e=>{p.emp[e.id]={};kpis.forEach(k=>{p.emp[e.id][k.id]={m:k.kind==='ratio'?MP[k.id]:Math.round(MP[k.id]*0.9)}})});plans[ym]=p});
+  kpis.forEach(k=>{if(isR(k)){p.store[k.id]={m:MP[k.id]}}else p.store[k.id]={m:Math.round(MP[k.id]*4*0.9)}});
+  emps.forEach(e=>{p.emp[e.id]={};kpis.forEach(k=>{p.emp[e.id][k.id]={m:isR(k)?MP[k.id]:Math.round(MP[k.id]*0.9)}})});plans[ym]=p});
  const entries={};const today=dstr(new Date());let ds=addMonth(cur,-2)+'-01';
  while(ds<=today){emps.forEach((e,i)=>{const v={};kpis.forEach(k=>{
-   if(k.kind==='ratio'){const checks=Math.round(3+rnd()*6);v[k.id]=Math.round(checks*(1.7+rnd()*1.1*fac[i]));v[k.id+'__b']=checks}
+   if(k.kind==='pct'){const checks=Math.round(4+rnd()*8);v[k.id]=Math.round(checks*(0.3+rnd()*0.45*fac[i]));v[k.id+'__b']=checks}
+   else if(isR(k)){const checks=Math.round(3+rnd()*6);v[k.id]=Math.round(checks*(1.7+rnd()*1.1*fac[i]));v[k.id+'__b']=checks}
    else{const mean0=MP[k.id]*0.9/30*fac[i]*(0.9+rnd()*0.35);v[k.id]=Math.max(0,Math.round(mean0*(0.2+rnd()*1.8)))}});
    entries[ds+'_'+e.id]={d:ds,e:e.id,month:ds.slice(0,7),v}});
   ds=addDay(ds,1)}
@@ -334,13 +339,13 @@ function viewHome(){
  if(mode==='month')h+='<div class="row-gap"><button class="btn ghost" data-act="pdfStore"'+(S.dl?'':' disabled')+'>Скачать PDF по магазину</button>'+(S.dl?'':'<small>Сохранение файлов здесь недоступно.</small>')+'</div>';
  return h}
 function kpiCard(k,c,mode){
- const ratio=k.kind==='ratio';
+ const ratio=isR(k);
  let ex='';
  if(c.plan>0&&c.remaining!=null)ex+='<span>Осталось '+fmt(c.remaining)+'</span>';
  if(mode==='month'&&c.forecast!=null&&c.plan>0&&!ratio)ex+='<span>Прогноз '+fmt(c.forecast)+'</span>';
  if(c.hasPrev&&c.prev!=null){const d=c.fact-c.prev;ex+='<span>'+(d>=0?'↑ +':'↓ −')+fmt(Math.abs(d))+' к прошл. мес.</span>'}
  return '<div class="card kc s-'+c.st+'">'+'<div class="nm">'+esc(k.name)+'</div>'+donut(c.pct,c.st)+
-  '<div class="vl"><b>'+fmt(c.fact)+'</b>'+(c.plan>0?' из '+fmt(c.plan):'')+'</div>'+pill(c.st)+(ex?'<div class="ex">'+ex+'</div>':'')+'</div>'}
+  '<div class="vl"><b>'+fmtK(k,c.fact)+'</b>'+(c.plan>0?' из '+fmtK(k,c.plan):'')+'</div>'+pill(c.st)+(ex?'<div class="ex">'+ex+'</div>':'')+'</div>'}
 function rankRow(r,place,mode){
  return '<button class="rrow s-'+r.st+'" data-act="emp" data-id="'+r.e.id+'"><span class="pl">'+place+'</span>'+avatar(r.e,40)+
   '<span class="mid"><b>'+esc(r.e.name)+'</b><span class="bar" style="--c:var(--'+(r.st==='none'?'muted':r.st)+')"><i style="width:'+Math.min(100,(r.score||0)*100).toFixed(1)+'%"></i></span></span>'+
@@ -378,12 +383,12 @@ function viewEmp(e){
  h+='<div class="row-gap"><button class="btn" data-act="pdfEmp" data-id="'+e.id+'"'+(S.dl?'':' disabled')+'>Скачать PDF за месяц</button>'+(S.dl?'':'<small>Сохранение файлов здесь недоступно.</small>')+'</div>';
  return h}
 function krow(k,c){
- const ratio=k.kind==='ratio';
+ const ratio=isR(k);
  return '<div class="krow s-'+c.st+'"><div class="l1"><b>'+esc(k.name)+'</b>'+pill(c.st)+'</div>'+
   '<div class="bar mk" style="--c:var(--'+(c.st==='none'?'muted':c.st)+')"><i style="width:'+Math.min(100,(c.pct||0)*100).toFixed(1)+'%"></i></div>'+
-  '<div class="l3"><div><span>Факт / план</span>'+fmt(c.fact)+(c.plan>0?' / '+fmt(c.plan):'')+'</div>'+
+  '<div class="l3"><div><span>Факт / план</span>'+fmtK(k,c.fact)+(c.plan>0?' / '+fmtK(k,c.plan):'')+'</div>'+
   '<div><span>'+(ratio?'Выполнено':'Осталось')+'</span>'+(ratio?pc(c.pct):(c.remaining==null?'—':fmt(c.remaining)))+'</div>'+
-  '<div><span>'+(ratio?'Прошл. мес.':'Прогноз')+'</span>'+(ratio?(c.hasPrev?fmt(c.prev):'—'):(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—'))+'</div></div></div>'}
+  '<div><span>'+(ratio?'Прошл. мес.':'Прогноз')+'</span>'+(ratio?(c.hasPrev?fmtK(k,c.prev):'—'):(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—'))+'</div></div></div>'}
 
 function viewEnter(){
  if(S.rep)return viewImport();
@@ -395,11 +400,14 @@ function viewEnter(){
  h+='<div class="card"><div class="chips" role="group" aria-label="Сотрудник">'+em.map(e=>'<button class="chip'+(e.id===eid?' on':'')+'" data-act="eEmp" data-id="'+e.id+'">'+esc(e.name)+'</button>').join('')+'</div>';
  h+='<div style="margin-top:8px">'+kp.map(k=>enterRow(k,eid,date,ym)).join('')+'</div></div>';
  if(!S.demo)h+='<div class="card"><h3>Отчёт из файла</h3><p class="muted" style="margin:0 0 10px">Загрузи отчёт по сотрудникам (Excel или CSV). Я найду в нём ТТ '+((storeName().match(/\d+/)||["2043"])[0])+' и заполню цифры.</p><label class="btn" style="display:inline-flex">Выбрать файл<input type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden data-ch="repFile"></label></div>';
- h+='<div class="card"><h3>Итого за день по магазину</h3><div class="grid">'+kp.map(k=>{const c=calc(k,null,'day',ym,date);return '<div><small>'+esc(k.name)+'</small><div style="font-weight:600;font-size:18px" class="num-t">'+fmt(c.fact)+(c.plan>0?' <small>из '+fmt(c.plan)+'</small>':'')+'</div></div>'}).join('')+'</div></div>';
+ h+='<div class="card"><h3>Итого за день по магазину</h3><div class="grid">'+kp.map(k=>{const c=calc(k,null,'day',ym,date);return '<div><small>'+esc(k.name)+'</small><div style="font-weight:600;font-size:18px" class="num-t">'+fmtK(k,c.fact)+(c.plan>0?' <small>из '+fmtK(k,c.plan)+'</small>':'')+'</div></div>'}).join('')+'</div></div>';
  return h}
 function enterRow(k,eid,date,ym){
  const c=calc(k,eid,'day',ym,date);const m=calc(k,eid,'month',ym,date);
- if(k.kind==='ratio'){const a=entryVal(date,eid,k.id),b=entryVal(date,eid,k.id+'__b');
+ if(k.kind==='pct'){const a=entryVal(date,eid,k.id),b=entryVal(date,eid,k.id+'__b');
+  return '<div class="erow"><div class="en"><b>'+esc(k.name)+'</b><small>'+(b>0?fmt(100*a/b)+'% от чеков':'введи сколько продано и сколько было чеков')+(c.plan>0?' · цель '+fmt(c.plan)+'%':'')+'</small></div>'+
+   '<div class="stp2"><label>Продано <input class="nm" inputmode="decimal" data-ch="ent" data-k="'+k.id+'" value="'+a+'" style="width:72px;text-align:center"></label><label>Чеков <input class="nm" inputmode="decimal" data-ch="ent" data-k="'+k.id+'__b" value="'+b+'" style="width:72px;text-align:center"></label></div></div>'}
+ if(isR(k)){const a=entryVal(date,eid,k.id),b=entryVal(date,eid,k.id+'__b');
   return '<div class="erow"><div class="en"><b>'+esc(k.name)+'</b><small>'+(b>0?'в чеке в среднем '+fmt(a/b):'введи товары и чеки')+(c.plan>0?' · цель '+fmt(c.plan):'')+'</small></div>'+
    '<div class="stp2"><label>Товаров <input class="nm" inputmode="numeric" data-ch="ent" data-k="'+k.id+'" value="'+a+'" style="width:72px;text-align:center"></label><label>Чеков <input class="nm" inputmode="numeric" data-ch="ent" data-k="'+k.id+'__b" value="'+b+'" style="width:72px;text-align:center"></label></div></div>'}
  const v=entryVal(date,eid,k.id);
@@ -425,20 +433,20 @@ function secKpis(){
   (kp.length?'':'<p class="muted">Пока пусто. Добавь первый показатель ниже.</p>')+
   kp.map((k,i)=>'<div class="krow2"><input value="'+esc(k.name)+'" data-ch="kName" data-id="'+k.id+'" aria-label="Название показателя">'+
    '<input list="grps" value="'+esc(k.group||'')+'" data-ch="kGroup" data-id="'+k.id+'" placeholder="Группа" aria-label="Группа">'+
-   '<select data-ch="kKind" data-id="'+k.id+'" aria-label="Тип"><option value="sum"'+(k.kind!=='ratio'?' selected':'')+'>Сумма штук</option><option value="ratio"'+(k.kind==='ratio'?' selected':'')+'>Среднее в чеке</option></select>'+
+   '<select data-ch="kKind" data-id="'+k.id+'" aria-label="Тип"><option value="sum"'+(k.kind==='sum'||!k.kind?' selected':'')+'>Сумма штук</option><option value="ratio"'+(k.kind==='ratio'?' selected':'')+'>Среднее в чеке</option><option value="pct"'+(k.kind==='pct'?' selected':'')+'>Процент от чеков</option></select>'+
    '<div class="row-gap"><button class="ib" data-act="kUp" data-id="'+k.id+'" aria-label="Выше"'+(i===0?' disabled':'')+'>↑</button><button class="ib" data-act="kDown" data-id="'+k.id+'" aria-label="Ниже"'+(i===kp.length-1?' disabled':'')+'>↓</button>'+
    '<button class="btn '+(S.arm==='kdel'+k.id?'danger':'ghost')+'" data-act="kDel" data-id="'+k.id+'">'+(S.arm==='kdel'+k.id?'Точно удалить':'Удалить')+'</button></div></div>').join('')+
-  '<div class="krow2"><input id="newKName" placeholder="Название, например «Чехлы»" aria-label="Название нового показателя"><input list="grps" id="newKGroup" placeholder="Группа" aria-label="Группа"><select id="newKKind" aria-label="Тип"><option value="sum">Сумма штук</option><option value="ratio">Среднее в чеке</option></select><button class="btn" data-act="addKpi">Добавить</button></div>'+
-  '<p class="muted">«Среднее в чеке» считается как товары ÷ чеки. В «Вводе» для него два поля.</p></div>';
+  '<div class="krow2"><input id="newKName" placeholder="Название, например «Чехлы»" aria-label="Название нового показателя"><input list="grps" id="newKGroup" placeholder="Группа" aria-label="Группа"><select id="newKKind" aria-label="Тип"><option value="sum">Сумма штук</option><option value="ratio">Среднее в чеке</option><option value="pct">Процент от чеков</option></select><button class="btn" data-act="addKpi">Добавить</button></div>'+
+  '<p class="muted">«Среднее в чеке» считается как товары ÷ чеки. «Процент от чеков» считается как проданное ÷ чеки × 100, например доля чеков с сервисом. В «Вводе» для обоих два поля.</p></div>';
  return h}
 function secPlans(){
  const ym=S.ui.planYm;const em=getEmps(),kp=getKpis();let scope=S.ui.planScope;if(scope!=='store'&&!em.find(e=>e.id===scope))scope='store';
  const nav='<div class="nav"><button class="ib" data-act="pym" data-d="-1" aria-label="Предыдущий месяц">‹</button><b>'+mLabel(ym)+'</b><button class="ib" data-act="pym" data-d="1" aria-label="Следующий месяц">›</button></div>';
  let h='<div class="card pbar"><h3>Планы</h3>'+nav+'</div><div class="card"><div class="chips" role="group" aria-label="Для кого план"><button class="chip'+(scope==='store'?' on':'')+'" data-act="pscope" data-v="store">Магазин</button>'+em.map(e=>'<button class="chip'+(scope===e.id?' on':'')+'" data-act="pscope" data-v="'+e.id+'">'+esc(e.name)+'</button>').join('')+'</div>';
  h+='<div class="prow" style="margin-top:8px"><small>Показатель</small><small style="text-align:right">В день</small><small style="text-align:right">В месяц</small></div>';
- h+=kp.map(k=>{const r=planRaw(ym,scope,k.id)||{};const auto=scope==='store'?getPlan(ym,null,k):null;const ratio=k.kind==='ratio';
+ h+=kp.map(k=>{const r=planRaw(ym,scope,k.id)||{};const auto=scope==='store'?getPlan(ym,null,k):null;const ratio=isR(k);
   const ph=(f)=>(scope==='store'&&!r[f]&&auto&&!planRaw(ym,'store',k.id))?'авто '+fmt(f==='m'?auto.m:auto.d):'';
-  return '<div class="prow"><span>'+esc(k.name)+(ratio?'<small style="display:block">цель: среднее в чеке</small>':'')+'</span>'+
+  return '<div class="prow"><span>'+esc(k.name)+(ratio?'<small style="display:block">'+(k.kind==='pct'?'цель: % от чеков':'цель: среднее в чеке')+'</small>':'')+'</span>'+
    (ratio?'<span></span>':'<input inputmode="decimal" data-ch="plan" data-k="'+k.id+'" data-f="d" value="'+(r.d!=null?r.d:'')+'" placeholder="'+(ph('d')||'авто')+'" aria-label="План в день, '+esc(k.name)+'">')+
    '<input inputmode="decimal" data-ch="plan" data-k="'+k.id+'" data-f="m" value="'+(r.m!=null?r.m:(ratio&&r.d!=null?r.d:''))+'" placeholder="'+(ph('m')||'')+'" aria-label="План в месяц, '+esc(k.name)+'"></div>'}).join('');
  h+='<p class="muted">План переносится на следующие месяцы, пока ты его не изменишь. Если «В день» пусто, он считается как месячный план ÷ число дней. У магазина пустой план равен сумме планов сотрудников.</p></div>';
@@ -507,7 +515,7 @@ function act(a,t){
    const dd=D();const e={id:nid('e'),name:n,order:dd.emps.length,active:true};dd.emps.push(e);saveEmp(e);S._keep=true;render();return}
   case 'empArch':case 'empBack':{const e=D().emps.find(x=>x.id===d.id);if(!e)return;e.active=(a==='empBack');saveEmp(e);S._keep=true;render();return}
   case 'addKpi':{const n=($('#newKName').value||'').trim();if(!n){toast('Введите название');return}
-   const dd=D();const k={id:nid('k'),name:n,group:($('#newKGroup').value||'').trim()||'Показатели',kind:$('#newKKind').value==='ratio'?'ratio':'sum',order:dd.kpis.length};dd.kpis.push(k);saveKpi(k);S._keep=true;render();return}
+   const dd=D();const k={id:nid('k'),name:n,group:($('#newKGroup').value||'').trim()||'Показатели',kind:$('#newKKind').value==='ratio'?'ratio':$('#newKKind').value==='pct'?'pct':'sum',order:dd.kpis.length};dd.kpis.push(k);saveKpi(k);S._keep=true;render();return}
   case 'kUp':case 'kDown':{const kp=getKpis();const i=kp.findIndex(k=>k.id===d.id);const j=a==='kUp'?i-1:i+1;if(i<0||j<0||j>=kp.length)return;
    const A=kp[i],B=kp[j];const oa=A.order||0;A.order=j;B.order=i;kp.forEach((k,ix)=>{if(k!==A&&k!==B&&k.order!==ix){k.order=ix;saveKpi(k)}});saveKpi(A);saveKpi(B);S._keep=true;render();return}
   case 'kDel':{const key='kdel'+d.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;rr()}},3000);return}
@@ -546,7 +554,7 @@ function ch(a,t){
   case 'plan':{const v=String(t.value).trim()===''?null:num(t.value);setPlan(S.ui.planYm,S.ui.planScope,d.k,d.f,v);return}
   case 'empName':{const e=D().emps.find(x=>x.id===d.id);const n=t.value.trim();if(e&&n){e.name=n;saveEmp(e);toast('Сохранено')}return}
   case 'kName':case 'kGroup':case 'kKind':{const k=D().kpis.find(x=>x.id===d.id);if(!k)return;
-   if(a==='kName'){const n=t.value.trim();if(!n)return;k.name=n}else if(a==='kGroup')k.group=t.value.trim()||'Показатели';else k.kind=t.value==='ratio'?'ratio':'sum';
+   if(a==='kName'){const n=t.value.trim();if(!n)return;k.name=n}else if(a==='kGroup')k.group=t.value.trim()||'Показатели';else k.kind=t.value==='ratio'?'ratio':t.value==='pct'?'pct':'sum';
    saveKpi(k);toast('Сохранено');return}
   case 'repFile':{const f=t.files&&t.files[0];t.value='';if(f)loadReportFile(f);return}
   case 'repDate':if(S.rep&&t.value)S.rep.date=t.value;return;
@@ -657,7 +665,9 @@ function repSave(){
  const R=S.rep;if(!R)return;const dd=D();const date=R.date;let n=0;
  const mapC={};R.colMap.forEach((k,i)=>{if(k){(mapC[k]=mapC[k]||[]).push(i)}});
  R.emps.forEach((e,ri)=>{const eid=R.empMap[ri];if(!eid)return;
-  for(const k in mapC){let sum=0;mapC[k].forEach(i=>{sum+=+e.vals[i]||0});setEntry(date,eid,k,Math.round(sum*100)/100)}
+  for(const k in mapC){const kk=getKpis().find(x=>x.id===k);
+   if(kk&&kk.kind==='pct'){const i=mapC[k][0];let v=+e.vals[i];if(!isFinite(v))v=0;let mx=0;R.emps.forEach(q=>{const w=+q.vals[i];if(isFinite(w))mx=Math.max(mx,Math.abs(w))});if(mx>0&&mx<=1.0001)v*=100;setEntry(date,eid,k,Math.round(v*10)/10);setEntry(date,eid,k+'__b',100);continue}
+   let sum=0;mapC[k].forEach(i=>{sum+=+e.vals[i]||0});setEntry(date,eid,k,Math.round(sum*100)/100)}
   saveReport(date,eid,R.headers,e.vals);n++});
  if(R.total)saveReport(date,'_store',R.headers,R.total);
  const cm=Object.assign({},(S.cfg&&S.cfg.repMap)||{}),em=Object.assign({},(S.cfg&&S.cfg.repEmp)||{});
@@ -1039,7 +1049,7 @@ async function savePdf(c,name){
  catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'Откройте приложение в браузере или на компьютере, чтобы сохранить файл':'Не удалось сохранить файл')}}
 async function fontsReady(){try{await Promise.all([document.fonts.load('700 30px Onest'),document.fonts.load('500 26px Onest'),document.fonts.load('600 22px Onest')])}catch(e){}}
 const COLS=[{t:'Показатель',w:340},{t:'План',w:130,al:'r'},{t:'Факт',w:130,al:'r'},{t:'Выполнено',w:150,al:'r'},{t:'Осталось',w:130,al:'r'},{t:'Прогноз',w:130,al:'r'},{t:'Прошл. мес.',w:90,al:'r'}];
-function kpiRows(cs){return cs.map(x=>{const c=x.c,ra=x.k.kind==='ratio';return[{t:x.k.name,b:1},{t:c.plan>0?fmt(c.plan):'—'},{t:fmt(c.fact)},{t:pc(c.pct),c:stCol(c.st),b:1},{t:ra?'—':(c.remaining==null?'—':fmt(c.remaining))},{t:ra?'—':(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—')},{t:c.hasPrev?fmt(c.prev):'—'}]})}
+function kpiRows(cs){return cs.map(x=>{const c=x.c,ra=x.isR(k);return[{t:x.k.name,b:1},{t:c.plan>0?fmtK(x.k,c.plan):'—'},{t:fmtK(x.k,c.fact)},{t:pc(c.pct),c:stCol(c.st),b:1},{t:ra?'—':(c.remaining==null?'—':fmt(c.remaining))},{t:ra?'—':(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—')},{t:c.hasPrev?fmtK(x.k,c.prev):'—'}]})}
 async function pdfEmp(id){
  const e=getEmps().find(x=>x.id===id);if(!e)return;await fontsReady();
  const ym=S.ui.ym;const kp=getKpis();const cs=kp.map(k=>({k,c:calc(k,e.id,'month',ym,'')}));

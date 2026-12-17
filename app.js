@@ -1,4 +1,4 @@
-const APP_VER='v32';
+const APP_VER='v33';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -540,6 +540,7 @@ function act(a,t){
   case 'pscope':S.ui.planScope=d.v;render();return;
   case 'repSave':repSave();return;
   case 'repCancel':S.rep=null;render();return;
+  case 'zDelNone':toast('Сначала нажми на зону, которую хочешь удалить');return;
   case 'zClearAll':{if(S.arm!=='zall'){S.arm='zall';render();setTimeout(()=>{if(S.arm==='zall'){S.arm=null;if(S.ui.tab==='zones')render()}},4000);return}
    S.arm=null;const dd=D();const all=dd.zones||[];all.filter(isZone).forEach(z=>delZoneDb(z.id));all.filter(z=>!isZone(z)&&z.emp).forEach(z=>{z.emp='';saveZone(z)});dd.zones=all.filter(z=>!isZone(z));if(!S.demo)S.zones=dd.zones;S.ui.zSel=null;S.ui.zMulti=[];S._keep=true;render();toast('Все зоны удалены. Добавляй новые кнопкой «+ Зона»');return}
   case 'zInt':S.ui.zInt=!S.ui.zInt;S.ui.zSel=null;render();return;
@@ -570,7 +571,7 @@ function act(a,t){
    z.rs=(z.rs||zRects(z).flat()).concat(nb.map(Math.round));S.ui.zPart=z.rs.length/4-1;z.pts=rectPts(zBoxOf(zRects(z)));saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast('Часть добавлена: тяни её рёбра');return}
   case 'zPartDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!z.rs||z.rs.length<8)return;const n=z.rs.length/4,i=Math.min(S.ui.zPart||0,n-1);z.rs.splice(i*4,4);if(z.rs.length<8){z.pts=rectPts(z.rs.slice(0,4));z.rs=null;delete z.rs}else z.pts=rectPts(zBoxOf(zRects(z)));S.ui.zPart=0;saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
   case 'zReset':{const z=getZones().find(q=>q.id===S.ui.zSel);const pz=z&&(isZone(z)?PLAN_AREAS.find(q=>q.k===z.pk):(PLAN_ZONES.find(q=>q.k===z.pk)||PLAN_SCENE.find(q=>q.k===z.pk)));if(!pz)return;z.pts=pz.r?areaPts(pz.r):pz.pts.slice();delete z.rs;S.ui.zPart=0;saveZone(z);S._keep=true;render();return}
-  case 'zDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;const key='zdel'+z.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;if(S.ui.tab==='zones')render()}},3000);return}
+  case 'zDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;if(!isZone(z)){z.emp='';saveZone(z);zRefresh();zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast('Цвет с объекта снят');return}const key='zdel'+z.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;if(S.ui.tab==='zones')render()}},3000);return}
    S.arm=null;const dd=D();dd.zones=(dd.zones||[]).filter(q=>q.id!==z.id);if(!S.demo)S.zones=dd.zones;delZoneDb(z.id);S.ui.zSel=null;S._keep=true;render();return}
   case 'pdfZones':pdfZones();return;
   case 'pngZones':pngZones();return;
@@ -895,7 +896,7 @@ function viewZones(){
  if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я нарисую на ней зоны (цветные прямоугольники) Іван, Артем, Ілля и Ян и разложу по ним объекты: столы, острова, стойки, колонны.</p><button class="btn" data-act="zPreset">Загрузить зоны и объекты с планограммы</button></div>'}
  let h='<div class="zlayout"><div class="zmain"><div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button><button class="btn ghost" data-act="pngZones">Картинка</button>'+(edit?'<button class="btn" data-act="zAdd" data-t="zone">+ Зона</button>'+zDelBtn():'')+'</div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button><button data-act="zImg" aria-label="Показать исходную картинку" class="'+(zImgOn()?'on':'')+'">▦</button></div></div>';
- if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn '+(S.arm==='zall'?'danger':'ghost')+'" data-act="zClearAll">'+(S.arm==='zall'?'Точно удалить все зоны':'Удалить все зоны')+'</button></div>';
+ if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button>'+zDelBtn()+'</div>';
  return h+'<div class="kbd">Клавиши: E — править, Esc — отмена, + − 0 — масштаб, стрелки — двигать карту, 1–6 — разделы. Колесо мыши — масштаб.</div></div><div class="zside"><div id="zpanels">'+zPanels()+'</div></div></div>'}
 function zLegend(){return getEmps().map(e=>'<span><i style="background:'+empColor(e.id)+'"></i>'+esc(e.name)+'</span>').join('')}
 function zRefresh(){ // обновить без перерисовки страницы (сохраняет плавную смену цвета)
@@ -914,7 +915,7 @@ function zAssign(zid,empId){const z=getZones().find(q=>q.id===zid);if(!z||!ownab
 function zMarq(d){try{const svg=$('#zsvg');if(!svg||!svg.querySelector||!document.createElementNS)return;let r=svg.querySelector('.zmarq');if(!r){r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('class','zmarq');svg.appendChild(r)}
  r.setAttribute('x',Math.min(d.x0,d.x1));r.setAttribute('y',Math.min(d.y0,d.y1));r.setAttribute('width',Math.abs(d.x1-d.x0));r.setAttribute('height',Math.abs(d.y1-d.y0))}catch(_){}}
 function zAssignMany(ids,empId){let n=0;ids.forEach(id=>{const z=getZones().find(q=>q.id===id);if(z&&ownable(z)){z.emp=empId;saveZone(z);n++}});S.ui.zMulti=[];zRefresh();zFull();const e=getEmps().find(x=>x.id===empId);toast((e?e.name:'')+' → '+n+' '+(n===1?'объект':'объектов'))}
-function zDelBtn(){const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return '';const k='zdel'+z.id;return '<button class="btn '+(S.arm===k?'danger':'ghost')+'" data-act="zDel">'+(S.arm===k?'Точно удалить':'Удалить: '+esc((z.name||'').slice(0,18)))+'</button>'}
+function zDelBtn(){const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return '<button class="btn ghost" data-act="zDelNone" style="opacity:.55">Удалить зону</button>';const k='zdel'+z.id;return '<button class="btn '+(S.arm===k?'danger':'ghost')+'" data-act="zDel">'+(S.arm===k?'Точно удалить «'+esc((z.name||'').slice(0,16))+'»':'Удалить зону: '+esc((z.name||'').slice(0,16)))+'</button>'}
 function partsUI(z){const n=z.rs?z.rs.length/4:1,i=Math.min(S.ui.zPart||0,n-1);return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма: '+(n>1?'составная, часть '+(i+1)+' из '+n+'. Тапни по части, чтобы выбрать её и тянуть рёбра.':'прямоугольник. Добавь часть, чтобы получилась буква Г, П и т. д.')+'</p><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zShape" data-s="r">▭ Прямоугольник</button><button class="btn ghost" data-act="zShape" data-s="g">Г</button><button class="btn ghost" data-act="zShape" data-s="l">L</button><button class="btn ghost" data-act="zShape" data-s="p">П</button><button class="btn ghost" data-act="zShape" data-s="t">Т</button></div><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zPartAdd">+ Часть</button>'+(n>1?'<button class="btn ghost" data-act="zPartDel">− Удалить часть</button>':'')+'</div>'}
 function zRotate(){const zs=getZones();const owners=getEmps().filter(e=>zs.some(z=>zOwner(z)===e.id)).map(e=>e.id);if(owners.length<2){toast('Нужно хотя бы два сотрудника с объектами');return}
  zs.forEach(z=>{if(!isZone(z)&&!z.emp)return;const i=owners.indexOf(zOwner(z));if(i>=0){z.emp=owners[(i+1)%owners.length];saveZone(z)}});

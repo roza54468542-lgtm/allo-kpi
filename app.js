@@ -1,4 +1,4 @@
-const APP_VER='v21';
+const APP_VER='v22';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -80,6 +80,8 @@ const allLoaded=()=>Object.keys(S.loaded).every(k=>S.loaded[k]);
 
 /* ================= calculations ================= */
 function agg(k,empId,from,to){const E=D().entries;let a=0,b=0;
+ if(k.cum){const last={};for(const id in E){const x=E[id];if(!x||!x.v||x.d<from||x.d>to)continue;if(empId&&x.e!==empId)continue;if(!(k.id in x.v)&&!((k.id+'__b') in x.v))continue;const L=last[x.e];if(!L||x.d>L.d)last[x.e]={d:x.d,a:+x.v[k.id]||0,b:+x.v[k.id+'__b']||0}}
+  for(const e in last){a+=last[e].a;b+=last[e].b}return{a,b}}
  for(const id in E){const x=E[id];if(!x||x.d<from||x.d>to)continue;if(empId&&x.e!==empId)continue;const r=x.v;if(!r)continue;a+=+r[k.id]||0;b+=+r[k.id+'__b']||0}
  return{a,b}}
 const isR=k=>k.kind==='ratio'||k.kind==='pct';
@@ -282,6 +284,7 @@ function buildDemo(){
 
 /* ================= small ui parts ================= */
 const ICON={
+ contest:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
  home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  enter:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c3 .2 5 2.2 5 5.8"/>',
@@ -479,12 +482,12 @@ function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
  return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти">⏻</button></div></header>'+
-  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('zones','Зал')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'}
+  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'}
 function render(){
  const app=$('#app');if(!app)return;
  let html;
  if(!S.unlocked&&!S.demo)html=viewLock();
- else{const t=S.ui.tab;html=shell(t==='home'?viewHome():t==='enter'?viewEnter():t==='people'?viewPeople():t==='zones'?viewZones():viewSettings())}
+ else{const t=S.ui.tab;html=shell(t==='home'?viewHome():t==='enter'?viewEnter():t==='people'?viewPeople():t==='zones'?viewZones():t==='contest'?viewContest():viewSettings())}
  const y=window.scrollY;app.innerHTML=html;if(S._keep){window.scrollTo(0,y)}S._keep=false;S.dirty=false}
 function rr(){const a=document.activeElement;if(a&&a.matches&&a.matches('#app input,#app select')){S.dirty=true;return}S._keep=true;render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(S.dirty&&!(a&&a.matches&&a.matches('input,select'))){S._keep=true;render()}},60));
@@ -533,6 +536,12 @@ function act(a,t){
   case 'zPreset':zPreset();return;
   case 'zRotate':zRotate();return;
   case 'zZoom':zoomBtn(+d.d);return;
+  case 'cEdit':S.ui.cEdit=!S.ui.cEdit;S._keep=true;render();return;
+  case 'cAdd':{const ym=S.ui.ym,C=cGet(ym),ks=getKpis();if(!ks.length)return;C.cats.push({id:nid('c'),name:'Новая номинация',kpi:ks[0].id,n:1});cSave(ym,C);S._keep=true;render();return}
+  case 'cDel':{const ym=S.ui.ym,C=cGet(ym);C.cats.splice(+d.i,1);cSave(ym,C);S._keep=true;render();return}
+  case 'cLock':cLock();return;
+  case 'cUnlock':{const ym=S.ui.ym,C=cGet(ym);cSave(ym,{cats:C.cats,win:null,at:''});S._keep=true;render();return}
+  case 'pdfContest':pdfContest();return;
   case 'zMultiAssign':zAssignMany(S.ui.zMulti||[],d.e);return;
   case 'zMultiClear':S.ui.zMulti=[];zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return;
   case 'zPartAdd':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const cur=zEditBox(z),w=cur[2]-cur[0],h=cur[3]-cur[1],nw=Math.max(60,Math.round(w*.4)),nh=Math.max(60,Math.round(h*.8));
@@ -557,7 +566,9 @@ function ch(a,t){
    if(a==='kName'){const n=t.value.trim();if(!n)return;k.name=n}else if(a==='kGroup')k.group=t.value.trim()||'Показатели';else k.kind=t.value==='ratio'?'ratio':t.value==='pct'?'pct':'sum';
    saveKpi(k);toast('Сохранено');return}
   case 'repFile':{const f=t.files&&t.files[0];t.value='';if(f)loadReportFile(f);return}
+  case 'cName':case 'cKpi':case 'cN':{const ym=S.ui.ym,C=cGet(ym),c=C.cats[+d.i];if(!c)return;if(a==='cName')c.name=t.value.trim()||c.name;else if(a==='cKpi')c.kpi=t.value;else c.n=+t.value||1;cSave(ym,C);S._keep=true;render();return}
   case 'repDate':if(S.rep&&t.value)S.rep.date=t.value;return;
+  case 'repCum':if(S.rep){S.rep.cum=t.value==='1';saveCfg({repCum:S.rep.cum});S._keep=true;render()}return;
   case 'repEmp':if(S.rep)S.rep.empMap[+d.i]=t.value;return;
   case 'repCol':if(S.rep)S.rep.colMap[+d.i]=t.value;return;
   case 'zName':{const z=getZones().find(q=>q.id===d.id);if(!z)return;z.name=t.value.trim()||'Зона';saveZone(z);zRefresh();return}
@@ -570,8 +581,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(t)ch(t.dataset.ch,t)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-ch]')){e.target.blur();return}
  const tg=e.target;if(e.ctrlKey||e.metaKey||e.altKey)return;if(tg&&tg.matches&&tg.matches('input,textarea,select,[contenteditable]'))return;
- if(!S.user&&!S.demo)return;const k=e.key,tabs=['home','enter','people','zones','set'];
- if(k>='1'&&k<='5'){S.ui.tab=tabs[+k-1];if(S.ui.tab==='people')S.ui.emp=null;render();window.scrollTo(0,0);return}
+ if(!S.user&&!S.demo)return;const k=e.key,tabs=['home','enter','people','zones','contest','set'];
+ if(k>='1'&&k<='6'){S.ui.tab=tabs[+k-1];if(S.ui.tab==='people')S.ui.emp=null;render();window.scrollTo(0,0);return}
  if(S.ui.tab!=='zones')return;
  if(k==='Escape'){if((S.ui.zMulti||[]).length){S.ui.zMulti=[]}else if(S.ui.zPaint){S.ui.zPaint=null}else if(S.ui.zSel){S.ui.zSel=null}else if(S.ui.zEdit){S.ui.zEdit=false}else return;render();return}
  if(k==='e'||k==='E'||k==='у'||k==='У'){S.ui.zEdit=!S.ui.zEdit;S.ui.zPaint=null;render();return}
@@ -647,7 +658,7 @@ async function loadReportFile(f){
   const saved=(S.cfg&&S.cfg.repMap)||{},savedE=(S.cfg&&S.cfg.repEmp)||{};const kp=getKpis().filter(k=>k.kind!=='ratio');
   const colMap=pr.headers.map(h=>{const k=saved[hKey(h)];return kp.find(x=>x.id===k)?k:''});
   const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
-  S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap});
+  S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap,cum:!(S.cfg&&S.cfg.repCum===false)});
   S.ui.tab='enter';render();window.scrollTo(0,0)}
  catch(e){toast(e&&e.message?e.message:'Не получилось прочитать файл')}}
 function viewImport(){
@@ -655,19 +666,25 @@ function viewImport(){
  let h='<div class="card pbar"><h3>Отчёт из файла</h3><p class="muted" style="margin:6px 0 0">'+esc(R.file)+'</p></div>';
  if(!R.emps.length)return h+'<div class="card"><p>В файле нет строк ТТ '+R.code+'. Проверь, тот ли это файл.</p><button class="btn ghost" data-act="repCancel">Закрыть</button></div>';
  h+='<div class="card"><h3>За какой день</h3><div class="srow"><input type="date" class="grow" data-ch="repDate" value="'+R.date+'" aria-label="Дата отчёта"></div><p class="muted" style="margin:6px 0 0">Цифры за этот день заменят то, что уже введено по выбранным показателям.</p></div>';
+ h+='<div class="card"><h3>Цифры в отчёте</h3><div class="srow"><select class="grow" data-ch="repCum" aria-label="За что цифры в отчёте"><option value="1"'+(R.cum?' selected':'')+'>Накопительно с начала месяца</option><option value="0"'+(R.cum?'':' selected')+'>За один день</option></select></div><p class="muted" style="margin:6px 0 0">'+(R.cum?'Штуки (НКП, МНП) приложение само разнесёт по дням: сегодняшняя цифра минус прошлый загруженный отчёт этого месяца. Проценты запоминаются как последнее значение месяца.':'Каждая цифра считается дневной, штуки складываются за месяц.')+'</p></div>';
  h+='<div class="card"><h3>Кто есть кто</h3><p class="muted" style="margin:0 0 6px">Нашёл в файле '+R.emps.length+' чел. по ТТ '+R.code+'.</p>'+R.emps.map((e,i)=>
   '<div class="srow"><span class="grow">'+esc(e.name)+'</span><select data-ch="repEmp" data-i="'+i+'" aria-label="Сотрудник для '+esc(e.name)+'"><option value="">Не загружать</option>'+em.map(x=>'<option value="'+esc(x.id)+'"'+(R.empMap[i]===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
  h+='<div class="card"><h3>Куда занести колонки</h3><p class="muted" style="margin:0 0 6px">Несколько колонок можно отправить в один показатель, они сложатся. Остальные останутся в карточке сотрудника как справка.</p>'+
   R.headers.map((c,i)=>'<div class="srow"><div class="grow"><b>'+esc(c)+'</b><small style="display:block" class="muted">итог ТТ: '+fv(c,R.total?R.total[i]:null)+'</small></div><select data-ch="repCol" data-i="'+i+'" aria-label="Показатель для '+esc(c)+'"><option value="">Справка</option>'+kp.map(k=>'<option value="'+esc(k.id)+'"'+(R.colMap[i]===k.id?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
  h+='<div class="row-gap"><button class="btn" data-act="repSave">Сохранить в приложение</button><button class="btn ghost" data-act="repCancel">Отмена</button></div>';
  return h}
+function prevReport(eid,date){const Rp=D().reports||{};let best=null;for(const id in Rp){const r=Rp[id];if(r&&r.e===eid&&r.d<date&&r.d.slice(0,7)===date.slice(0,7)&&r.h&&r.c&&(!best||r.d>best.d))best=r}return best}
 function repSave(){
  const R=S.rep;if(!R)return;const dd=D();const date=R.date;let n=0;
  const mapC={};R.colMap.forEach((k,i)=>{if(k){(mapC[k]=mapC[k]||[]).push(i)}});
  R.emps.forEach((e,ri)=>{const eid=R.empMap[ri];if(!eid)return;
   for(const k in mapC){const kk=getKpis().find(x=>x.id===k);
-   if(kk&&kk.kind==='pct'){const i=mapC[k][0];let v=+e.vals[i];if(!isFinite(v))v=0;let mx=0;R.emps.forEach(q=>{const w=+q.vals[i];if(isFinite(w))mx=Math.max(mx,Math.abs(w))});if(mx>0&&mx<=1.0001)v*=100;setEntry(date,eid,k,Math.round(v*10)/10);setEntry(date,eid,k+'__b',100);continue}
-   let sum=0;mapC[k].forEach(i=>{sum+=+e.vals[i]||0});setEntry(date,eid,k,Math.round(sum*100)/100)}
+   if(kk&&kk.kind==='pct'){const i=mapC[k][0];let v=+e.vals[i];if(!isFinite(v))v=0;let mx=0;R.emps.forEach(q=>{const w=+q.vals[i];if(isFinite(w))mx=Math.max(mx,Math.abs(w))});if(mx>0&&mx<=1.0001)v*=100;
+    if(R.cum&&!kk.cum){kk.cum=true;saveKpi(kk)}else if(!R.cum&&kk.cum){kk.cum=false;saveKpi(kk)}
+    setEntry(date,eid,k,Math.round(v*100)/100);setEntry(date,eid,k+'__b',100);continue}
+   let sum=0;mapC[k].forEach(i=>{sum+=+e.vals[i]||0});
+   if(R.cum){const pr=prevReport(eid,date);if(pr){let ps=0;mapC[k].forEach(i=>{const j=pr.h.indexOf(R.headers[i]);if(j>=0)ps+=+pr.c[j]||0});sum-=ps}}
+   setEntry(date,eid,k,Math.round(sum*100)/100)}
   saveReport(date,eid,R.headers,e.vals);n++});
  if(R.total)saveReport(date,'_store',R.headers,R.total);
  const cm=Object.assign({},(S.cfg&&S.cfg.repMap)||{}),em=Object.assign({},(S.cfg&&S.cfg.repEmp)||{});
@@ -849,7 +866,7 @@ function viewZones(){
  let h='<div class="zlayout"><div class="zmain"><div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button></div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button><button data-act="zImg" aria-label="Показать исходную картинку" class="'+(zImgOn()?'on':'')+'">▦</button></div></div>';
  if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zInt">'+(S.ui.zInt?'Интерьер: правится':'Править интерьер')+'</button>'+(S.ui.zInt?'<button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zAdd" data-t="wall">+ Стена</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button>':'')+'</div>';
- return h+'<div class="kbd">Клавиши: E — править, Esc — отмена, + − 0 — масштаб, стрелки — двигать карту, 1–5 — разделы. Колесо мыши — масштаб.</div></div><div class="zside"><div id="zpanels">'+zPanels()+'</div></div></div>'}
+ return h+'<div class="kbd">Клавиши: E — править, Esc — отмена, + − 0 — масштаб, стрелки — двигать карту, 1–6 — разделы. Колесо мыши — масштаб.</div></div><div class="zside"><div id="zpanels">'+zPanels()+'</div></div></div>'}
 function zLegend(){return getEmps().map(e=>'<span><i style="background:'+empColor(e.id)+'"></i>'+esc(e.name)+'</span>').join('')}
 function zRefresh(){ // обновить без перерисовки страницы (сохраняет плавную смену цвета)
  const svg=$('#zsvg');if(!svg||S.ui.tab!=='zones'){return false}
@@ -1064,6 +1081,36 @@ async function pdfEmp(id){
   g.fillText('Цвет процента: зелёный — прогноз 100% и выше, жёлтый — 80–99%, красный — ниже 80%.',70,H-110);
   g.fillText('Осталось и прогноз считаются по календарным дням. «Прошл. мес.» — тот же период прошлого месяца.',70,H-76)});
  savePdf(c,'Показатели '+e.name+' '+ym+'.pdf')}
+/* ================= contest ================= */
+const cDefault=()=>{const ks=getKpis(),has=id=>ks.some(k=>k.id===id),o=[];if(has('nkp'))o.push({id:'c1',name:'Лучший по НКП',kpi:'nkp',n:1});if(has('mnp'))o.push({id:'c2',name:'Лучший по МНП',kpi:'mnp',n:1});if(has('servpct'))o.push({id:'c3',name:'Лучший по сервисам',kpi:'servpct',n:1});return o};
+const cfgNow=()=>S.demo?S.demoData.cfg:S.cfg;
+const cGet=ym=>{const C=(cfgNow().contests)||{};return C[ym]?{cats:C[ym].cats||[],win:C[ym].win||null,at:C[ym].at||''}:{cats:cDefault(),win:null,at:''}};
+function cSave(ym,o){const C=Object.assign({},cfgNow().contests||{});C[ym]={cats:o.cats,win:o.win||null,at:o.at||''};saveCfg({contests:C})}
+function cRows(cat,ym){const k=getKpis().find(x=>x.id===cat.kpi);if(!k)return null;const to=ym+'-'+pad(dim(ym));
+ const rows=getEmps().map(e=>({e,v:factOf(k,e.id,ym+'-01',to).f}));rows.sort((a,b)=>b.v-a.v||String(a.e.name).localeCompare(String(b.e.name)));
+ let pl=0;rows.forEach((r,i)=>{if(i===0||Math.round(r.v*100)!==Math.round(rows[i-1].v*100))pl=i+1;r.place=pl});return{k,rows}}
+function cCard(cat,ym){const o=cRows(cat,ym);if(!o)return '<div class="card"><h3>'+esc(cat.name)+'</h3><p class="muted">Показатель удалён. Выбери другой в настройках конкурса.</p></div>';
+ const {k,rows}=o,lead=rows.length?rows[0].v:0,n=Math.max(1,+cat.n||1),any=rows.some(r=>r.v>0);
+ const tie=any&&rows.length>n&&rows[n-1].place===rows[n].place&&Math.round(rows[n-1].v*100)===Math.round(rows[n].v*100);
+ return '<div class="card cc"><h3>'+esc(cat.name)+'</h3><p class="muted" style="margin:0 0 8px;font-size:13px">'+esc(k.name)+' · победителей: '+n+(k.cum?' · значение на последнюю загрузку':'')+'</p>'+
+  rows.map((r,i)=>{const w=any&&i<n&&r.v>0;return '<div class="crow'+(w?' win':'')+'"><span class="cpl">'+r.place+'</span>'+avatar(r.e,36)+'<span class="cmid"><b>'+esc(r.e.name)+'</b><span class="bar" style="--c:var(--'+(w?'good':'muted')+')"><i style="width:'+(lead>0?Math.max(0,r.v/lead*100).toFixed(1):0)+'%"></i></span></span><span class="cv">'+fmtK(k,r.v)+(r.place>1&&lead>r.v?'<small>−'+fmtK(k,lead-r.v)+'</small>':'')+'</span></div>'}).join('')+
+  (tie?'<p class="muted" style="margin:8px 0 0;font-size:13px">Ничья на границе призовых мест. Реши по своему правилу, например по МНП или по числу чеков.</p>':'')+(any?'':'<p class="muted" style="margin:8px 0 0">Пока нет данных за этот месяц.</p>')+'</div>'}
+function viewContest(){const ym=S.ui.ym,C=cGet(ym),edit=!!S.ui.cEdit,ks=getKpis();
+ let h='<div class="card pbar"><h3>Конкурс</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="cEdit">'+(edit?'Готово':'Настроить')+'</button><button class="btn ghost" data-act="pdfContest"'+(S.dl?'':' disabled')+'>PDF</button></div></div>'+monthNav();
+ if(C.win){h+='<div class="card cwin"><h3>Итоги зафиксированы'+(C.at?' · '+esc(dLabel(C.at)):'')+'</h3>'+C.cats.map(cat=>{const w=C.win[cat.id]||[];return '<div class="cwl"><b>'+esc(cat.name)+'</b><span>'+(w.length?w.map(x=>esc(x.name)+' <small>'+esc(x.v)+'</small>').join(', '):'нет победителя')+'</span></div>'}).join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cUnlock">Снять фиксацию</button></div></div>'}
+ if(edit){h+='<div class="card"><h3>Номинации</h3>'+C.cats.map((c,i)=>'<div class="crow2"><input class="grow" value="'+esc(c.name)+'" data-ch="cName" data-i="'+i+'" aria-label="Название номинации"><select data-ch="cKpi" data-i="'+i+'" aria-label="Показатель">'+ks.map(k=>'<option value="'+esc(k.id)+'"'+(k.id===c.kpi?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select><select data-ch="cN" data-i="'+i+'" aria-label="Сколько победителей">'+[1,2,3].map(n=>'<option value="'+n+'"'+((+c.n||1)===n?' selected':'')+'>'+n+' поб.</option>').join('')+'</select><button class="ib" data-act="cDel" data-i="'+i+'" aria-label="Удалить номинацию">×</button></div>').join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cAdd">+ Номинация</button></div></div>'}
+ if(!C.cats.length)return h+'<div class="card"><p class="muted">Номинаций нет. Нажми «Настроить» и добавь первую.</p></div>';
+ h+=C.cats.map(c=>cCard(c,ym)).join('');
+ if(!C.win)h+='<div class="card"><p class="muted" style="margin:0 0 8px">Когда конкурс закончится, зафиксируй итоги. Они запомнятся даже если цифры потом изменятся.</p><button class="btn" data-act="cLock">Зафиксировать победителей</button></div>';
+ return h}
+function cLock(){const ym=S.ui.ym,C=cGet(ym),win={};C.cats.forEach(cat=>{const o=cRows(cat,ym);if(!o)return;const n=Math.max(1,+cat.n||1);win[cat.id]=o.rows.slice(0,n).filter(r=>r.v>0).map(r=>({e:r.e.id,name:r.e.name,v:fmtK(o.k,r.v)}))});cSave(ym,{cats:C.cats,win,at:dstr(new Date())});render();toast('Итоги зафиксированы')}
+async function pdfContest(){await fontsReady();const ym=S.ui.ym,C=cGet(ym);
+ const c=pdfFrame('Конкурс','Конкурс за '+mLabel(ym).toLowerCase()+(C.at?', итоги от '+dLabel(C.at):''),(g,W,H)=>{let y=250;
+  C.cats.forEach(cat=>{const o=cRows(cat,ym);if(!o)return;const n=Math.max(1,+cat.n||1),lead=o.rows.length?o.rows[0].v:0;
+   g.fillStyle='#14181f';g.font=F(700,32);g.textAlign='left';g.fillText(cat.name+' · '+o.k.name,70,y);
+   y=drawTable(g,70,y+24,[{t:'Место',w:170},{t:'Сотрудник',w:620},{t:o.k.name,w:290,al:'r'}],o.rows.map((r,i)=>{const w=i<n&&r.v>0&&lead>0;const col=w?'#157a3e':undefined;return[{t:String(r.place),b:w,c:col},{t:r.e.name,b:w,c:col},{t:fmtK(o.k,r.v),b:w,c:col}]}))+60});
+  g.fillStyle='#6b7480';g.font=F(500,22);g.fillText('Зелёным отмечены призовые места.',70,Math.min(y,H-60))});
+ savePdf(c,'Конкурс '+ym+'.pdf')}
 async function pdfStore(){
  await fontsReady();const ym=S.ui.ym;const kp=getKpis();const cs=kp.map(k=>({k,c:calc(k,null,'month',ym,'')}));const R=rank('month',ym,'');
  const c=pdfFrame('Магазин','Сводка за '+mLabel(ym).toLowerCase()+(ym===ymOf(new Date())?', на '+dLabel(dstr(new Date())):''),(g,W,H)=>{

@@ -1,4 +1,4 @@
-const APP_VER='v31';
+const APP_VER='v32';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -1010,12 +1010,7 @@ document.addEventListener('pointermove',e=>{
   if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(o[3]+dy,y0+min));
   if(d.includes('w'))x0=Math.max(0,Math.min(o[0]+dx,x1-min));
   if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(o[2]+dx,x0+min));
-  const raw=[x0,y0,x1,y1],sn=raw.slice();
-  if(d.includes('n'))sn[1]=Math.max(0,Math.min(zObjSnap('n',y0,raw,zd.z),y1-min));
-  if(d.includes('s'))sn[3]=Math.min(PLAN.h,Math.max(zObjSnap('s',y1,raw,zd.z),sn[1]+min));
-  if(d.includes('w'))sn[0]=Math.max(0,Math.min(zObjSnap('w',x0,raw,zd.z),x1-min));
-  if(d.includes('e'))sn[2]=Math.min(PLAN.w,Math.max(zObjSnap('e',x1,raw,zd.z),sn[0]+min));
-  zd.moved=true;zd.tgt=sn;zSetPart(zd.z,raw);{const zz=zd.z;zFullRaf(()=>{if(zd&&zd.mode==='edge')zGuide(d,sn,zz)})}}});
+  const raw=[x0,y0,x1,y1].map(Math.round);zd.moved=true;zd.tgt=raw;zSetPart(zd.z,raw);zFullRaf()}});
 function zClearTok(){try{zClearTok2()}catch(_){}}
 function zClearTok2(){document.querySelectorAll&&document.querySelectorAll('.zghost').forEach(n=>n.remove());document.querySelectorAll&&document.querySelectorAll('.ztok.lift').forEach(n=>n.classList.remove('lift'));const sv=$('#zsvg');sv&&sv.querySelectorAll('.zp.hot,.zguide').forEach(n=>{n.classList.remove('hot');if(n.classList.contains('zguide'))n.remove()})}
 window.addEventListener&&window.addEventListener('blur',()=>{zClearTok();zd=null});
@@ -1038,8 +1033,7 @@ function zUp(e){
   if(p&&S.ui.zPaint){zAssign(p.id,S.ui.zPaint);return}
   if(p){S.ui.zSel=S.ui.zSel===p.id?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();S.arm=null;return}
- if(d.mode==='edge'&&d.moved&&d.tgt){zClearTok();zTween(d.z,d.tgt,()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
- if(d.mode==='move'&&d.moved&&isZone(d.z)&&!d.z.rs){zTween(d.z,zSettle(d.z),()=>{saveZone(d.z);const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()});return}
+ if(d.mode==='edge')zClearTok();
  if(d.mode==='move'||d.mode==='edge'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}
 document.addEventListener('pointerup',zUp);document.addEventListener('pointercancel',zUp);
 document.addEventListener('wheel',e=>{const svg=e.target.closest&&e.target.closest('#zsvg');if(!svg)return;e.preventDefault();

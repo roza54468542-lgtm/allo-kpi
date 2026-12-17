@@ -1,4 +1,4 @@
-const APP_VER='v29';
+const APP_VER='v30';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -431,9 +431,19 @@ function secStaff(){
   '<div class="srow"><input class="grow" id="newEmp" placeholder="Имя нового сотрудника" aria-label="Имя нового сотрудника"><button class="btn" data-act="addEmp">Добавить</button></div></div>';
  if(arch.length)h+='<div class="card"><h3>Убраны из списка</h3><p class="muted">Их продажи остаются в итогах магазина.</p>'+arch.map(e=>'<div class="srow"><span class="grow">'+esc(e.name)+'</span><button class="btn ghost" data-act="empBack" data-id="'+e.id+'">Вернуть</button></div>').join('')+'</div>';
  return h}
+const MG={nkp:{re:/нкп|nkp/i,n:'НКП'},mnp:{re:/мнп|mnp/i,n:'МНП'}};
+const mgMembers=g=>getKpis().filter(k=>k.kind==='sum'&&MG[g].re.test(k.name));
+function mergeOps(){const dd=D();let moved=0;
+ ['nkp','mnp'].forEach(g=>{const mem=mgMembers(g);if(mem.length<2)return;const tg=mem.find(m=>m.id===g)||mem[0],ids=mem.map(m=>m.id),others=ids.filter(i=>i!==tg.id);
+  Object.values(dd.entries||{}).forEach(en=>{const v=en.v||{};if(!others.some(i=>v[i]))return;const sum=ids.reduce((t,i)=>t+(+v[i]||0),0);setEntry(en.d,en.e,tg.id,Math.round(sum*100)/100);others.forEach(i=>{if(v[i])setEntry(en.d,en.e,i,0)});moved++});
+  Object.keys(dd.plans||{}).forEach(ym=>{const pl=dd.plans[ym]||{};const sc=[['store',pl.store||{}]].concat(Object.keys(pl.emp||{}).map(e=>[e,pl.emp[e]||{}]));
+   sc.forEach(([scope,o])=>{if(!others.some(i=>o[i]))return;['m','d'].forEach(f=>{const sum=ids.reduce((t,i)=>t+(+(o[i]&&o[i][f])||0),0);setPlan(ym,scope,tg.id,f,sum>0?sum:null)})})});
+  const C=(S.cfg&&S.cfg.contests)||null;if(C){const nc=clone(C);Object.keys(nc).forEach(ym=>(nc[ym].cats||[]).forEach(c=>{if(ids.includes(c.kpi))c.kpi=tg.id}));saveCfg({contests:nc})}
+  dd.kpis=dd.kpis.filter(k=>!others.includes(k.id));others.forEach(delKpiDb);const t2=dd.kpis.find(k=>k.id===tg.id);t2.name=MG[g].n;saveKpi(t2)});
+ if(S.demo)S.demoData=dd;else S.kpis=dd.kpis;return moved}
 function secKpis(){
  const kp=getKpis();const groups=[...new Set(kp.map(k=>k.group).filter(Boolean))];
- let h='<div class="card"><h3>Показатели</h3><datalist id="grps">'+groups.map(g=>'<option value="'+esc(g)+'">').join('')+'</datalist>'+
+ let h=((mgMembers('nkp').length>1||mgMembers('mnp').length>1)?'<div class="card"><h3>Объединить операторов</h3><p class="muted" style="margin:0 0 8px">Сейчас НКП и МНП разбиты по операторам ('+[].concat(mgMembers('nkp'),mgMembers('mnp')).map(k=>esc(k.name)).join(', ')+'). Кнопка сложит цифры и планы в один «НКП» и один «МНП», а лишние показатели удалит. Вернуть разбивку потом нельзя.</p><button class="btn '+(S.arm==='kmerge'?'danger':'ghost')+'" data-act="kMerge">'+(S.arm==='kmerge'?'Точно объединить':'Объединить в НКП и МНП')+'</button></div>':'')+'<div class="card"><h3>Показатели</h3><datalist id="grps">'+groups.map(g=>'<option value="'+esc(g)+'">').join('')+'</datalist>'+
   (kp.length?'':'<p class="muted">Пока пусто. Добавь первый показатель ниже.</p>')+
   kp.map((k,i)=>'<div class="krow2"><input value="'+esc(k.name)+'" data-ch="kName" data-id="'+k.id+'" aria-label="Название показателя">'+
    '<input list="grps" value="'+esc(k.group||'')+'" data-ch="kGroup" data-id="'+k.id+'" placeholder="Группа" aria-label="Группа">'+
@@ -522,6 +532,8 @@ function act(a,t){
    const dd=D();const k={id:nid('k'),name:n,group:($('#newKGroup').value||'').trim()||'Показатели',kind:$('#newKKind').value==='ratio'?'ratio':$('#newKKind').value==='pct'?'pct':'sum',order:dd.kpis.length};dd.kpis.push(k);saveKpi(k);S._keep=true;render();return}
   case 'kUp':case 'kDown':{const kp=getKpis();const i=kp.findIndex(k=>k.id===d.id);const j=a==='kUp'?i-1:i+1;if(i<0||j<0||j>=kp.length)return;
    const A=kp[i],B=kp[j];const oa=A.order||0;A.order=j;B.order=i;kp.forEach((k,ix)=>{if(k!==A&&k!==B&&k.order!==ix){k.order=ix;saveKpi(k)}});saveKpi(A);saveKpi(B);S._keep=true;render();return}
+  case 'kMerge':{if(S.arm!=='kmerge'){S.arm='kmerge';render();setTimeout(()=>{if(S.arm==='kmerge'){S.arm=null;rr()}},4000);return}
+   S.arm=null;const n=mergeOps();S._keep=true;render();toast('Готово: теперь просто НКП и МНП');return}
   case 'kDel':{const key='kdel'+d.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;rr()}},3000);return}
    S.arm=null;const dd=D();dd.kpis=dd.kpis.filter(k=>k.id!==d.id);if(S.demo)S.demoData=dd;else S.kpis=dd.kpis;delKpiDb(d.id);S._keep=true;render();return}
   case 'pym':S.ui.planYm=addMonth(S.ui.planYm,+d.d);render();return;
@@ -672,9 +684,9 @@ async function loadReportFile(f){
   const pr=parseReport(rows);
   const saved=(S.cfg&&S.cfg.repMap)||{},savedE=(S.cfg&&S.cfg.repEmp)||{};const kp=getKpis().filter(k=>k.kind!=='ratio');
   const kpn=(re,re2)=>{const x=kp.find(q=>re.test(q.name)&&re2.test(q.name));return x?x.id:''};
-  const auto=hl=>{if(/^м[іи]гр/.test(hl))return kpn(/нкп/i,/київстар|киевстар|кс|ks/i)||'nkp';if(/нкп/.test(hl)){if(/вф|vf|водаф/.test(hl))return kpn(/нкп/i,/водаф|вф|vodaf|vf/i)||'nkp';if(/кс|київстар|киевстар/.test(hl))return '__skip'}if(/серв[іи]с/.test(hl)&&hl.indexOf('%')>=0)return 'servpct';return ''};
+  const auto=hl=>{if(/^м[іи]гр/.test(hl))return kpn(/нкп/i,/київстар|киевстар|кс|ks/i)||kpn(/нкп/i,/./)||'nkp';if(/нкп/.test(hl)){if(/вф|vf|водаф/.test(hl))return kpn(/нкп/i,/водаф|вф|vodaf|vf/i)||kpn(/нкп/i,/./)||'nkp';if(/кс|київстар|киевстар/.test(hl))return '__skip'}if(/серв[іи]с/.test(hl)&&hl.indexOf('%')>=0)return 'servpct';return ''};
   const fixed=!!(S.cfg&&S.cfg.repMapV27);
-  const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');const au=auto(hl);let k;if(!fixed&&(au||/нкп|^м[іи]гр/.test(hl)))k=au;else k=saved[hKey(h)]||au;if(k==='__skip')k='';return kp.find(x=>x.id===k)?k:''});
+  const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');const au=auto(hl);let k;if(!fixed&&(au||/нкп|^м[іи]гр/.test(hl)))k=au;else{k=saved[hKey(h)];if(!kp.find(x=>x.id===k))k=au}if(k==='__skip')k='';return kp.find(x=>x.id===k)?k:''});
   const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
   S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap,cum:!(S.cfg&&S.cfg.repCum===false)});
   S.ui.tab='enter';render();window.scrollTo(0,0)}
@@ -1143,7 +1155,7 @@ function cSave(ym,o){const C=Object.assign({},cfgNow().contests||{});C[ym]={cats
 const cG={'g:nkp':{n:'НКП, все операторы',re:/нкп|nkp/i},'g:mnp':{n:'МНП, все операторы',re:/мнп|mnp/i}};
 const cGid=id=>id==='nkp'?'g:nkp':id==='mnp'?'g:mnp':id;
 function cMembers(gid){const g=cG[gid];return getKpis().filter(x=>x.kind==='sum'&&(g.re.test(x.name)||g.re.test(x.id)))}
-function cRows(cat,ym){const gid=cGid(cat.kpi);let k,mem=null;if(cG[gid]){mem=cMembers(gid);if(!mem.length)return null;k={id:gid,name:cG[gid].n+(mem.length>1?' ('+mem.map(m=>m.name).join(' + ')+')':''),kind:'sum'}}else k=getKpis().find(x=>x.id===cat.kpi);if(!k)return null;const to=ym+'-'+pad(dim(ym));
+function cRows(cat,ym){const gid=cGid(cat.kpi);let k,mem=null;if(cG[gid]){mem=cMembers(gid);if(!mem.length)return null;k={id:gid,name:mem.length>1?cG[gid].n+' ('+mem.map(m=>m.name).join(' + ')+')':mem[0].name,kind:'sum'}}else k=getKpis().find(x=>x.id===cat.kpi);if(!k)return null;const to=ym+'-'+pad(dim(ym));
  const rows=getEmps().map(e=>({e,v:mem?mem.reduce((t,m)=>t+factOf(m,e.id,ym+'-01',to).f,0):factOf(k,e.id,ym+'-01',to).f}));rows.sort((a,b)=>b.v-a.v||String(a.e.name).localeCompare(String(b.e.name)));
  let pl=0;rows.forEach((r,i)=>{if(i===0||Math.round(r.v*100)!==Math.round(rows[i-1].v*100))pl=i+1;r.place=pl});return{k,rows}}
 function cCard(cat,ym){const o=cRows(cat,ym);if(!o)return '<div class="card"><h3>'+esc(cat.name)+'</h3><p class="muted">Показатель удалён. Выбери другой в настройках конкурса.</p></div>';

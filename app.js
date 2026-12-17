@@ -1,4 +1,4 @@
-const APP_VER='v34';
+const APP_VER='v35';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -569,19 +569,14 @@ function act(a,t){
   case 'pdfContest':pdfContest();return;
   case 'zMultiAssign':zAssignMany(S.ui.zMulti||[],d.e);return;
   case 'zMultiClear':S.ui.zMulti=[];zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return;
-  case 'zPartAdd':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const cur=zEditBox(z),w=cur[2]-cur[0],h=cur[3]-cur[1],nw=Math.max(60,Math.round(w*.4)),nh=Math.max(60,Math.round(h*.8));
-   let nb=cur[3]+nh<=PLAN.h?[cur[0],cur[3],cur[0]+nw,cur[3]+nh]:[cur[0],Math.max(0,cur[1]-nh),cur[0]+nw,cur[1]];
-   z.rs=(z.rs||zRects(z).flat()).concat(nb.map(Math.round));S.ui.zPart=z.rs.length/4-1;z.pts=rectPts(zBoxOf(zRects(z)));saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast('Часть добавлена: тяни её рёбра');return}
-  case 'zPartDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!z.rs||z.rs.length<8)return;const n=z.rs.length/4,i=Math.min(S.ui.zPart||0,n-1);z.rs.splice(i*4,4);if(z.rs.length<8){z.pts=rectPts(z.rs.slice(0,4));z.rs=null;delete z.rs}else z.pts=rectPts(zBoxOf(zRects(z)));S.ui.zPart=0;saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
-  case 'zReset':{const z=getZones().find(q=>q.id===S.ui.zSel);const pz=z&&(isZone(z)?PLAN_AREAS.find(q=>q.k===z.pk):(PLAN_ZONES.find(q=>q.k===z.pk)||PLAN_SCENE.find(q=>q.k===z.pk)));if(!pz)return;z.pts=pz.r?areaPts(pz.r):pz.pts.slice();delete z.rs;S.ui.zPart=0;saveZone(z);S._keep=true;render();return}
+  case 'zReset':{const z=getZones().find(q=>q.id===S.ui.zSel);const pz=z&&(isZone(z)?PLAN_AREAS.find(q=>q.k===z.pk):(PLAN_ZONES.find(q=>q.k===z.pk)||PLAN_SCENE.find(q=>q.k===z.pk)));if(!pz)return;z.pts=pz.r?areaPts(pz.r):pz.pts.slice();delete z.rs;delete z.shape;saveZone(z);S._keep=true;render();return}
   case 'zDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;if(!isZone(z)){z.emp='';saveZone(z);zRefresh();zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast('Цвет с объекта снят');return}const key='zdel'+z.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;if(S.ui.tab==='zones')render()}},3000);return}
    S.arm=null;const dd=D();dd.zones=(dd.zones||[]).filter(q=>q.id!==z.id);if(!S.demo)S.zones=dd.zones;delZoneDb(z.id);S.ui.zSel=null;S._keep=true;render();return}
   case 'pdfZones':pdfZones();return;
   case 'pngZones':pngZones();return;
-  case 'zShape':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const bx=zBoxOf(zRects(z)),x0=bx[0],y0=bx[1],x1=bx[2],y1=bx[3],w=x1-x0,h=y1-y0,tw=Math.max(60,Math.round(w*.4)),th=Math.max(60,Math.round(h*.4)),m=Math.round((x0+x1)/2),k=d.s;let rs;
-   if(k==='g')rs=[x0,y0,x0+tw,y1,x0+tw,y0,x1,y0+th];else if(k==='l')rs=[x0,y0,x0+tw,y1,x0+tw,y1-th,x1,y1];else if(k==='p')rs=[x0,y0,x1,y0+th,x0,y0+th,x0+tw,y1,x1-tw,y0+th,x1,y1];else if(k==='t')rs=[x0,y0,x1,y0+th,m-Math.round(tw/2),y0+th,m+Math.round(tw/2),y1];else rs=null;
-   if(rs){z.rs=rs.map(Math.round);z.pts=rectPts(zBoxOf(zRects(z)))}else{z.pts=rectPts(bx);delete z.rs}
-   S.ui.zPart=0;saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast(rs?'Форма изменена: тяни рёбра частей':'Снова прямоугольник');return}
+  case 'zShape':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const bx=zBoxOf(zRects(z)),k=d.s;
+   if(k==='r'||!ZSH[k]){z.pts=rectPts(bx);delete z.rs;delete z.shape}else{const r=zBuild(k,bx,ZSH[k].a,ZSH[k].b);z.shape={t:k,a:r.a,b:r.b};z.rs=r.rs;z.pts=rectPts(bx)}
+   saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast(z.rs?'Тяни круглую точку внутри угла, чтобы менять толщину':'Снова прямоугольник');return}
   case 'pdfEmp':pdfEmp(d.id);return;
   case 'pdfStore':pdfStore();return}}
 function ch(a,t){
@@ -793,8 +788,22 @@ const isRect=p=>p.length===8&&p[0]===p[6]&&p[2]===p[4]&&p[1]===p[3]&&p[5]===p[7]
 const ZFIXED={};
 const zRects=z=>{if(z.rs&&z.rs.length>=4){const o=[];for(let i=0;i+3<z.rs.length;i+=4)o.push(z.rs.slice(i,i+4));return o}return[zBox(z)]};
 const zBoxOf=rs=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;rs.forEach(r=>{a=Math.min(a,r[0]);b=Math.min(b,r[1]);c=Math.max(c,r[2]);d=Math.max(d,r[3])});return[a,b,c,d]};
-const zEditBox=z=>{const r=zRects(z);return r[Math.min(S.ui.zPart||0,r.length-1)].slice()};
-function zSetPart(z,b){b=b.map(Math.round);if(z.rs){const n=z.rs.length/4,i=Math.min(S.ui.zPart||0,n-1)*4;z.rs[i]=b[0];z.rs[i+1]=b[1];z.rs[i+2]=b[2];z.rs[i+3]=b[3];z.pts=rectPts(zBoxOf(zRects(z)))}else z.pts=rectPts(b)}
+const zEditBox=z=>zBoxOf(zRects(z)).slice();
+const ZSH={g:{a:.35,b:.35},l:{a:.35,b:.35},p:{a:.25,b:.4},t:{a:.3,b:.4}};
+let ZBASE=null;
+function zBuild(t,bx,a,b){const[x0,y0,x1,y1]=bx,w=x1-x0,h=y1-y0,m=(x0+x1)/2;a=Math.max(.12,Math.min(t==='p'?.45:.88,a));b=Math.max(.12,Math.min(.88,b));const tw=a*w,th=b*h;let r;
+ if(t==='g')r=[x0,y0,x1,y0+th,x0,y0+th,x0+tw,y1];else if(t==='l')r=[x0,y0,x0+tw,y1,x0+tw,y1-th,x1,y1];else if(t==='p')r=[x0,y0,x1,y0+th,x0,y0+th,x0+tw,y1,x1-tw,y0+th,x1,y1];else r=[x0,y0,x1,y0+th,m-tw/2,y0+th,m+tw/2,y1];
+ return{rs:r.map(Math.round),a,b}}
+function zNotch(z){const t=z.shape.t,bx=zBoxOf(zRects(z)),[x0,y0,x1,y1]=bx,w=x1-x0,h=y1-y0,a=z.shape.a,b=z.shape.b,m=(x0+x1)/2;
+ return t==='g'||t==='p'?[x0+a*w,y0+b*h]:t==='l'?[x0+a*w,y1-b*h]:[m+a*w/2,y0+b*h]}
+function zNotchSet(z,px,py){const sh=z.shape,t=sh.t,bx=zBoxOf(zRects(z)),[x0,y0,x1,y1]=bx,w=x1-x0,h=y1-y0,m=(x0+x1)/2;let a,b;
+ if(t==='g'||t==='p'){a=(px-x0)/w;b=(py-y0)/h}else if(t==='l'){a=(px-x0)/w;b=(y1-py)/h}else{a=2*(px-m)/w;b=(py-y0)/h}
+ const r=zBuild(t,bx,a,b);sh.a=r.a;sh.b=r.b;z.rs=r.rs;z.pts=rectPts(bx)}
+function zSetPart(z,b){b=b.map(Math.round);
+ if(z.rs&&z.shape){const r=zBuild(z.shape.t,b,z.shape.a,z.shape.b);z.rs=r.rs;z.pts=rectPts(b);return}
+ if(z.rs){const base=ZBASE&&ZBASE.id===z.id?ZBASE:{id:z.id,rs0:z.rs.slice(),ob:zBoxOf(zRects(z))};const o=base.ob,w=o[2]-o[0]||1,h=o[3]-o[1]||1;
+  z.rs=base.rs0.map((v,i)=>Math.round(i%2?b[1]+(v-o[1])/h*(b[3]-b[1]):b[0]+(v-o[0])/w*(b[2]-b[0])));z.pts=rectPts(zBoxOf(zRects(z)));return}
+ z.pts=rectPts(b)}
 const zIn=(z,x,y)=>z.rs?zRects(z).some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]):inPoly(x,y,z.pts);
 const zIsSel=z=>S.ui.zSel===z.id||(S.ui.zMulti||[]).indexOf(z.id)>=0;
 function zOutline(rects){const xs=[...new Set(rects.flatMap(r=>[r[0],r[2]]))].sort((a,b)=>a-b),ys=[...new Set(rects.flatMap(r=>[r[1],r[3]]))].sort((a,b)=>a-b);
@@ -864,8 +873,8 @@ function zoneSvgInner(edit){
  if(edit&&sel){const b=zEditBox(sel),col=ownable(sel)?empColor(zOwner(sel)):'#2f62e0',r=vb.w/60,hr=vb.w/20,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
   const pill=(dir,x,y,w,hh)=>'<rect class="zedge" x="'+(x-w/2)+'" y="'+(y-hh/2)+'" width="'+w+'" height="'+hh+'" rx="'+hh/2+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/4+'"/><circle data-e="'+dir+'" cx="'+x+'" cy="'+y+'" r="'+hr+'" fill="transparent"/>';
   const dot=(dir,x,y)=>'<circle class="zvt" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="'+col+'" stroke-width="'+r/3+'"/><circle data-e="'+dir+'" cx="'+x+'" cy="'+y+'" r="'+hr+'" fill="transparent"/>';
-  if(sel.rs)zRects(sel).forEach((r,i)=>{if(i===Math.min(S.ui.zPart||0,sel.rs.length/4-1))h+='<rect class="zpartsel" x="'+r[0]+'" y="'+r[1]+'" width="'+(r[2]-r[0])+'" height="'+(r[3]-r[1])+'" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="10 8" pointer-events="none"/>'});
-  h+=pill('n',cx,b[1],r*3.4,r*1.2)+pill('s',cx,b[3],r*3.4,r*1.2)+pill('w',b[0],cy,r*1.2,r*3.4)+pill('e',b[2],cy,r*1.2,r*3.4)+dot('nw',b[0],b[1])+dot('ne',b[2],b[1])+dot('sw',b[0],b[3])+dot('se',b[2],b[3])}
+  h+=pill('n',cx,b[1],r*3.4,r*1.2)+pill('s',cx,b[3],r*3.4,r*1.2)+pill('w',b[0],cy,r*1.2,r*3.4)+pill('e',b[2],cy,r*1.2,r*3.4)+dot('nw',b[0],b[1])+dot('ne',b[2],b[1])+dot('sw',b[0],b[3])+dot('se',b[2],b[3]);
+  if(sel.shape&&sel.rs){const nt=zNotch(sel);h+='<circle class="znotch" cx="'+nt[0]+'" cy="'+nt[1]+'" r="'+r*1.15+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/3+'"/><circle data-e="notch" cx="'+nt[0]+'" cy="'+nt[1]+'" r="'+hr+'" fill="transparent"/>'}}
  return h}
 function zoneSvg(edit){const b=zvb();
  return '<svg id="zsvg" class="zplan'+(edit?' edit':'')+'" viewBox="'+b.x+' '+b.y+' '+b.w+' '+b.h+'" role="img" aria-label="Планограмма с зонами ответственности">'+zoneSvgInner(edit)+'</svg>'}
@@ -919,7 +928,8 @@ function zMarq(d){try{const svg=$('#zsvg');if(!svg||!svg.querySelector||!documen
  r.setAttribute('x',Math.min(d.x0,d.x1));r.setAttribute('y',Math.min(d.y0,d.y1));r.setAttribute('width',Math.abs(d.x1-d.x0));r.setAttribute('height',Math.abs(d.y1-d.y0))}catch(_){}}
 function zAssignMany(ids,empId){let n=0;ids.forEach(id=>{const z=getZones().find(q=>q.id===id);if(z&&ownable(z)){z.emp=empId;saveZone(z);n++}});S.ui.zMulti=[];zRefresh();zFull();const e=getEmps().find(x=>x.id===empId);toast((e?e.name:'')+' → '+n+' '+(n===1?'объект':'объектов'))}
 function zDelBtn(){return '<button class="btn ghost" data-act="zDelSel">Удалить зону</button>'}
-function partsUI(z){const n=z.rs?z.rs.length/4:1,i=Math.min(S.ui.zPart||0,n-1);return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма: '+(n>1?'составная, часть '+(i+1)+' из '+n+'. Тапни по части, чтобы выбрать её и тянуть рёбра.':'прямоугольник. Добавь часть, чтобы получилась буква Г, П и т. д.')+'</p><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zShape" data-s="r">▭ Прямоугольник</button><button class="btn ghost" data-act="zShape" data-s="g">Г</button><button class="btn ghost" data-act="zShape" data-s="l">L</button><button class="btn ghost" data-act="zShape" data-s="p">П</button><button class="btn ghost" data-act="zShape" data-s="t">Т</button></div><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zPartAdd">+ Часть</button>'+(n>1?'<button class="btn ghost" data-act="zPartDel">− Удалить часть</button>':'')+'</div>'}
+function partsUI(z){const t=z.shape?z.shape.t:(z.rs?'x':'r'),B=(k,l)=>'<button class="btn '+(t===k?'':'ghost')+'" data-act="zShape" data-s="'+k+'">'+l+'</button>';
+ return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма зоны:</p><div class="row-gap" style="margin-top:8px">'+B('r','▭ Прямоугольник')+B('g','Г')+B('l','L')+B('p','П')+B('t','Т')+'</div>'+(z.shape?'<p class="muted" style="margin:8px 0 0;font-size:13px">Круглая точка внутри угла меняет толщину. Рёбра рамки растягивают всю фигуру.</p>':'')}
 function zRotate(){const zs=getZones();const owners=getEmps().filter(e=>zs.some(z=>zOwner(z)===e.id)).map(e=>e.id);if(owners.length<2){toast('Нужно хотя бы два сотрудника с объектами');return}
  zs.forEach(z=>{if(!isZone(z)&&!z.emp)return;const i=owners.indexOf(zOwner(z));if(i>=0){z.emp=owners[(i+1)%owners.length];saveZone(z)}});
  S.ui.zSel=null;zRefresh();zFull();zs.filter(z=>zArea(z)>9000).slice(0,8).forEach((z,i)=>setTimeout(()=>zFx(z.id,empColor(zOwner(z))),i*120));toast('Все сдвинулись на одну зону по кругу')}
@@ -973,13 +983,11 @@ document.addEventListener('pointerdown',e=>{
  if(zptrs.size===2){const [a,b]=[...zptrs.values()];zpinch={d:Math.hypot(a.x-b.x,a.y-b.y),w:zvb().w,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};zd=null;return}
  const p=zpt(e),edit=!!S.ui.zEdit,sel=getZones().find(z=>z.id===S.ui.zSel);
  const eh=e.target.closest('[data-e]'),zg=e.target.closest('[data-z]');
- if(edit&&sel&&eh){zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zEditBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k,p0:p};e.preventDefault();return}
+ if(edit&&sel&&eh){ZBASE=sel.rs?{id:sel.id,rs0:sel.rs.slice(),ob:zBoxOf(zRects(sel))}:null;zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zEditBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k,p0:p};e.preventDefault();return}
  if(zg){let z=getZones().find(q=>q.id===zg.dataset.z);
   if((e.ctrlKey||e.shiftKey||e.metaKey)&&e.pointerType==='mouse'&&z&&ownable(z)){const m=S.ui.zMulti||(S.ui.zMulti=[]),i=m.indexOf(z.id);if(i>=0)m.splice(i,1);else{if(S.ui.zSel&&m.indexOf(S.ui.zSel)<0)m.push(S.ui.zSel);m.push(z.id)}S.ui.zSel=null;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();zd=null;return}
   if(edit&&!S.ui.zInt&&z&&!isZone(z)){const b=zBox(z),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;z=getZones().filter(q=>isZone(q)&&zIn(q,cx,cy)).sort((a,c)=>zArea(a)-zArea(c))[0]||null;
    if(!z){zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false};return}}
-  if(S.ui.zSel!==z.id)S.ui.zPart=0;
-  if(edit&&isZone(z)&&z.rs){const rr=zRects(z);let pi=-1;rr.forEach((r,i)=>{if(p.x>=r[0]&&p.x<=r[2]&&p.y>=r[1]&&p.y<=r[3])pi=i});if(pi>=0)S.ui.zPart=pi}
   S.ui.zMulti=[];
   zd={mode:edit?(isZone(z)||S.ui.zInt?'move':'tap'):'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),rs0:z.rs&&z.rs.slice(),ob:zBox(z),moved:false,k:p.k};
   if(edit&&S.ui.zSel!==z.id){S.ui.zSel=z.id;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
@@ -1009,7 +1017,8 @@ document.addEventListener('pointermove',e=>{
  if(zd.mode==='move'){const dx=p.x-zd.sx,dy=p.y-zd.sy;if(!zd.moved&&Math.hypot(dx,dy)<8*zd.k)return;zd.moved=true;const o=zd.ob,w=o[2]-o[0],h=o[3]-o[1];
   const sx=()=>Math.round(o[0]+dx),sy=()=>Math.round(o[1]+dy);
   const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);if(zd.rs0){const ddx=nx-o[0],ddy=ny-o[1];zd.z.rs=zd.rs0.map((v,i)=>Math.round(v+(i%2?ddy:ddx)))}zFullRaf();return}
- if(zd.mode==='edge'){const o=zd.ob,d=zd.dir,min=40,dx=p.x-zd.p0.x,dy=p.y-zd.p0.y;let[x0,y0,x1,y1]=o;
+ if(zd.mode==='edge'&&zd.dir==='notch'){zd.moved=true;zNotchSet(zd.z,p.x,p.y);zFullRaf();return}
+ if(zd.mode==='edge'){const o=zd.ob,d=zd.dir,min=zd.z.rs?120:40,dx=p.x-zd.p0.x,dy=p.y-zd.p0.y;let[x0,y0,x1,y1]=o;
   if(d.includes('n'))y0=Math.max(0,Math.min(o[1]+dy,y1-min));
   if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(o[3]+dy,y0+min));
   if(d.includes('w'))x0=Math.max(0,Math.min(o[0]+dx,x1-min));
@@ -1019,7 +1028,7 @@ function zClearTok(){try{zClearTok2()}catch(_){}}
 function zClearTok2(){document.querySelectorAll&&document.querySelectorAll('.zghost').forEach(n=>n.remove());document.querySelectorAll&&document.querySelectorAll('.ztok.lift').forEach(n=>n.classList.remove('lift'));const sv=$('#zsvg');sv&&sv.querySelectorAll('.zp.hot,.zguide').forEach(n=>{n.classList.remove('hot');if(n.classList.contains('zguide'))n.remove()})}
 window.addEventListener&&window.addEventListener('blur',()=>{zClearTok();zd=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){zClearTok();zd=null}});
-function zUp(e){
+function zUp(e){ZBASE=null;
  zptrs.delete(e.pointerId);if(zptrs.size<2)zpinch=null;
  if(!zd){zClearTok();return}
  if(e.pointerId!==zd.id)return;const d=zd;zd=null;

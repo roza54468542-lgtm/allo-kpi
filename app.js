@@ -1,4 +1,4 @@
-const APP_VER='v28';
+const APP_VER='v29';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -528,6 +528,8 @@ function act(a,t){
   case 'pscope':S.ui.planScope=d.v;render();return;
   case 'repSave':repSave();return;
   case 'repCancel':S.rep=null;render();return;
+  case 'zClearAll':{if(S.arm!=='zall'){S.arm='zall';render();setTimeout(()=>{if(S.arm==='zall'){S.arm=null;if(S.ui.tab==='zones')render()}},4000);return}
+   S.arm=null;const dd=D();const all=dd.zones||[];all.filter(isZone).forEach(z=>delZoneDb(z.id));all.filter(z=>!isZone(z)&&z.emp).forEach(z=>{z.emp='';saveZone(z)});dd.zones=all.filter(z=>!isZone(z));if(!S.demo)S.zones=dd.zones;S.ui.zSel=null;S.ui.zMulti=[];S._keep=true;render();toast('Все зоны удалены. Добавляй новые кнопкой «+ Зона»');return}
   case 'zInt':S.ui.zInt=!S.ui.zInt;S.ui.zSel=null;render();return;
   case 'zEdit':S.ui.zEdit=!S.ui.zEdit;S.ui.zPaint=null;S.arm=null;render();return;
   case 'zAdd':zAdd(d.t);return;
@@ -881,7 +883,7 @@ function viewZones(){
  if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я нарисую на ней зоны (цветные прямоугольники) Іван, Артем, Ілля и Ян и разложу по ним объекты: столы, острова, стойки, колонны.</p><button class="btn" data-act="zPreset">Загрузить зоны и объекты с планограммы</button></div>'}
  let h='<div class="zlayout"><div class="zmain"><div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button><button class="btn ghost" data-act="pngZones">Картинка</button>'+(edit?'<button class="btn" data-act="zAdd" data-t="zone">+ Зона</button>'+zDelBtn():'')+'</div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button><button data-act="zImg" aria-label="Показать исходную картинку" class="'+(zImgOn()?'on':'')+'">▦</button></div></div>';
- if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zInt">'+(S.ui.zInt?'Интерьер: правится':'Править интерьер')+'</button>'+(S.ui.zInt?'<button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zAdd" data-t="wall">+ Стена</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button>':'')+'</div>';
+ if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn '+(S.arm==='zall'?'danger':'ghost')+'" data-act="zClearAll">'+(S.arm==='zall'?'Точно удалить все зоны':'Удалить все зоны')+'</button></div>';
  return h+'<div class="kbd">Клавиши: E — править, Esc — отмена, + − 0 — масштаб, стрелки — двигать карту, 1–6 — разделы. Колесо мыши — масштаб.</div></div><div class="zside"><div id="zpanels">'+zPanels()+'</div></div></div>'}
 function zLegend(){return getEmps().map(e=>'<span><i style="background:'+empColor(e.id)+'"></i>'+esc(e.name)+'</span>').join('')}
 function zRefresh(){ // обновить без перерисовки страницы (сохраняет плавную смену цвета)

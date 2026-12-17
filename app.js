@@ -1,4 +1,4 @@
-const APP_VER='v26';
+const APP_VER='v27';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -559,6 +559,11 @@ function act(a,t){
   case 'zDel':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return;const key='zdel'+z.id;if(S.arm!==key){S.arm=key;render();setTimeout(()=>{if(S.arm===key){S.arm=null;if(S.ui.tab==='zones')render()}},3000);return}
    S.arm=null;const dd=D();dd.zones=(dd.zones||[]).filter(q=>q.id!==z.id);if(!S.demo)S.zones=dd.zones;delZoneDb(z.id);S.ui.zSel=null;S._keep=true;render();return}
   case 'pdfZones':pdfZones();return;
+  case 'pngZones':pngZones();return;
+  case 'zShape':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const bx=zBoxOf(zRects(z)),x0=bx[0],y0=bx[1],x1=bx[2],y1=bx[3],w=x1-x0,h=y1-y0,tw=Math.max(60,Math.round(w*.4)),th=Math.max(60,Math.round(h*.4)),m=Math.round((x0+x1)/2),k=d.s;let rs;
+   if(k==='g')rs=[x0,y0,x0+tw,y1,x0+tw,y0,x1,y0+th];else if(k==='l')rs=[x0,y0,x0+tw,y1,x0+tw,y1-th,x1,y1];else if(k==='p')rs=[x0,y0,x1,y0+th,x0,y0+th,x0+tw,y1,x1-tw,y0+th,x1,y1];else if(k==='t')rs=[x0,y0,x1,y0+th,m-Math.round(tw/2),y0+th,m+Math.round(tw/2),y1];else rs=null;
+   if(rs){z.rs=rs.map(Math.round);z.pts=rectPts(zBoxOf(zRects(z)))}else{z.pts=rectPts(bx);delete z.rs}
+   S.ui.zPart=0;saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast(rs?'Форма изменена: тяни рёбра частей':'Снова прямоугольник');return}
   case 'pdfEmp':pdfEmp(d.id);return;
   case 'pdfStore':pdfStore();return}}
 function ch(a,t){
@@ -871,7 +876,7 @@ function zPanels(){const edit=!!S.ui.zEdit;return zDock()+zInfo(edit)+zList()}
 function viewZones(){
  const zs=getZones(),edit=!!S.ui.zEdit;
  if(!zs.length&&!edit){return '<div class="card pbar"><h3>Зал</h3></div><div class="card zhero"><div class="zplan-prev"><img src="'+PLAN.src+'" alt="Планограмма"></div><p>Планограмма магазина уже в приложении. Нажми, и я нарисую на ней зоны (цветные прямоугольники) Іван, Артем, Ілля и Ян и разложу по ним объекты: столы, острова, стойки, колонны.</p><button class="btn" data-act="zPreset">Загрузить зоны и объекты с планограммы</button></div>'}
- let h='<div class="zlayout"><div class="zmain"><div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button></div></div>';
+ let h='<div class="zlayout"><div class="zmain"><div class="card pbar"><h3>Зал</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="zEdit">'+(edit?'Готово':'Править форму')+'</button><button class="btn ghost" data-act="zRotate" title="Сдвинуть всех по кругу">Ротация</button><button class="btn ghost" data-act="pdfZones">PDF</button><button class="btn ghost" data-act="pngZones">Картинка</button>'+(edit?'<button class="btn" data-act="zAdd" data-t="zone">+ Зона</button>'+zDelBtn():'')+'</div></div>';
  h+='<div class="zstage"><div class="zfx" id="zfx"></div>'+zoneSvg(edit)+'<div class="zleg" id="zleg">'+zLegend()+'</div>'+'<div class="ztools"><button data-act="zZoom" data-d="1" aria-label="Приблизить">+</button><button data-act="zZoom" data-d="-1" aria-label="Отдалить">−</button><button data-act="zZoom" data-d="0" aria-label="Весь зал">⤢</button><button data-act="zImg" aria-label="Показать исходную картинку" class="'+(zImgOn()?'on':'')+'">▦</button></div></div>';
  if(edit)h+='<div class="row-gap" style="margin:10px 0"><button class="btn" data-act="zAdd" data-t="zone">+ Зона</button><button class="btn ghost" data-act="zInt">'+(S.ui.zInt?'Интерьер: правится':'Править интерьер')+'</button>'+(S.ui.zInt?'<button class="btn ghost" data-act="zAdd" data-t="col">+ Колонна</button><button class="btn ghost" data-act="zAdd" data-t="table">+ Стол</button><button class="btn ghost" data-act="zAdd" data-t="desk">+ Стойка</button><button class="btn ghost" data-act="zAdd" data-t="round">+ Круглый</button><button class="btn ghost" data-act="zAdd" data-t="wall">+ Стена</button><button class="btn ghost" data-act="zPreset">Добавить недостающее с планограммы</button>':'')+'</div>';
  return h+'<div class="kbd">Клавиши: E — править, Esc — отмена, + − 0 — масштаб, стрелки — двигать карту, 1–6 — разделы. Колесо мыши — масштаб.</div></div><div class="zside"><div id="zpanels">'+zPanels()+'</div></div></div>'}
@@ -892,7 +897,8 @@ function zAssign(zid,empId){const z=getZones().find(q=>q.id===zid);if(!z||!ownab
 function zMarq(d){try{const svg=$('#zsvg');if(!svg||!svg.querySelector||!document.createElementNS)return;let r=svg.querySelector('.zmarq');if(!r){r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('class','zmarq');svg.appendChild(r)}
  r.setAttribute('x',Math.min(d.x0,d.x1));r.setAttribute('y',Math.min(d.y0,d.y1));r.setAttribute('width',Math.abs(d.x1-d.x0));r.setAttribute('height',Math.abs(d.y1-d.y0))}catch(_){}}
 function zAssignMany(ids,empId){let n=0;ids.forEach(id=>{const z=getZones().find(q=>q.id===id);if(z&&ownable(z)){z.emp=empId;saveZone(z);n++}});S.ui.zMulti=[];zRefresh();zFull();const e=getEmps().find(x=>x.id===empId);toast((e?e.name:'')+' → '+n+' '+(n===1?'объект':'объектов'))}
-function partsUI(z){const n=z.rs?z.rs.length/4:1,i=Math.min(S.ui.zPart||0,n-1);return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма: '+(n>1?'составная, часть '+(i+1)+' из '+n+'. Тапни по части, чтобы выбрать её и тянуть рёбра.':'прямоугольник. Добавь часть, чтобы получилась буква Г, П и т. д.')+'</p><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zPartAdd">+ Часть</button>'+(n>1?'<button class="btn ghost" data-act="zPartDel">− Удалить часть</button>':'')+'</div>'}
+function zDelBtn(){const z=getZones().find(q=>q.id===S.ui.zSel);if(!z)return '';const k='zdel'+z.id;return '<button class="btn '+(S.arm===k?'danger':'ghost')+'" data-act="zDel">'+(S.arm===k?'Точно удалить':'Удалить: '+esc((z.name||'').slice(0,18)))+'</button>'}
+function partsUI(z){const n=z.rs?z.rs.length/4:1,i=Math.min(S.ui.zPart||0,n-1);return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма: '+(n>1?'составная, часть '+(i+1)+' из '+n+'. Тапни по части, чтобы выбрать её и тянуть рёбра.':'прямоугольник. Добавь часть, чтобы получилась буква Г, П и т. д.')+'</p><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zShape" data-s="r">▭ Прямоугольник</button><button class="btn ghost" data-act="zShape" data-s="g">Г</button><button class="btn ghost" data-act="zShape" data-s="l">L</button><button class="btn ghost" data-act="zShape" data-s="p">П</button><button class="btn ghost" data-act="zShape" data-s="t">Т</button></div><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zPartAdd">+ Часть</button>'+(n>1?'<button class="btn ghost" data-act="zPartDel">− Удалить часть</button>':'')+'</div>'}
 function zRotate(){const zs=getZones();const owners=getEmps().filter(e=>zs.some(z=>zOwner(z)===e.id)).map(e=>e.id);if(owners.length<2){toast('Нужно хотя бы два сотрудника с объектами');return}
  zs.forEach(z=>{if(!isZone(z)&&!z.emp)return;const i=owners.indexOf(zOwner(z));if(i>=0){z.emp=owners[(i+1)%owners.length];saveZone(z)}});
  S.ui.zSel=null;zRefresh();zFull();zs.filter(z=>zArea(z)>9000).slice(0,8).forEach((z,i)=>setTimeout(()=>zFx(z.id,empColor(zOwner(z))),i*120));toast('Все сдвинулись на одну зону по кругу')}
@@ -1037,6 +1043,30 @@ async function pdfZones(){
   const none=own.filter(z=>!em.find(e=>e.id===zOwner(z))&&!isZone(z));if(none.length)rows.push([{t:'Без ответственного',b:1,c:'#6b7480'},{t:none.map(z=>z.name).join(', ')}]);
   const y=drawTable(g,70,oy+ph+50,[{t:'Сотрудник',w:260},{t:'Зоны и объекты',w:840}],rows);g.fillStyle='#6b7480';g.font=F(500,22);g.fillText('Цвет на схеме = ответственный.',70,y+34)});
  savePdf(c,'Зоны ответственности '+dstr(new Date())+'.pdf')}
+
+async function pngZones(noImg){
+ await fontsReady();const zs=getZones(),W=3508,H=2480,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='left';
+ g.fillStyle='#14181f';g.font=F(700,64);g.fillText(storeName()+' · зоны ответственности',80,120);
+ g.fillStyle='#6b7480';g.font=F(500,34);g.fillText('Расстановка на '+dLabel(dstr(new Date())),80,175);
+ g.strokeStyle='#14181f';g.lineWidth=4;g.beginPath();g.moveTo(80,205);g.lineTo(W-80,205);g.stroke();
+ const mw=2700,sc=mw/PLAN.w,ox=80,oy=250,mh=PLAN.h*sc;
+ g.fillStyle='#fff';g.fillRect(ox,oy,mw,mh);
+ if(!noImg)await new Promise(r=>{const im=new Image();im.onload=()=>{try{g.drawImage(im,ox,oy,mw,mh)}catch(e){}r()};im.onerror=r;im.src=PLAN.src});
+ g.strokeStyle='#c9d0d8';g.lineWidth=3;g.strokeRect(ox,oy,mw,mh);
+ const keep=S.ui.zImg;S.ui.zImg=true;
+ try{zs.filter(ownable).sort((a,b)=>(zRank(a)-zRank(b))||(zArea(b)-zArea(a))).forEach(z=>{const st=zStyle(z),P=new Path2D(zD(z));g.save();g.translate(ox,oy);g.scale(sc,sc);g.globalAlpha=Math.max(st.fo,isZone(z)?.3:.45);g.fillStyle=st.fill;g.fill(P);g.globalAlpha=1;g.strokeStyle=st.fill;g.lineWidth=isZone(z)?7/sc:4/sc;g.lineJoin='round';g.stroke(P);g.restore()});
+  zs.filter(z=>isZone(z)&&z.name).forEach(z=>{const b=zBox(z);g.save();g.font=F(700,34);g.textAlign='center';g.textBaseline='middle';const t=z.name,x=ox+(b[0]+b[2])/2*sc,y=oy+(b[1]+b[3])/2*sc,w=g.measureText(t).width+24;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(x-w/2,y-26,w,52);g.fillStyle='#14181f';g.fillText(t,x,y);g.restore()})}
+ finally{S.ui.zImg=keep}
+ g.textAlign='left';g.textBaseline='alphabetic';
+ const lx=ox+mw+60,lw=W-80-lx;let y=oy+10;g.fillStyle='#14181f';g.font=F(700,40);g.fillText('Кто за что отвечает',lx,y+30);y+=80;
+ const own=zs.filter(ownable),em=getEmps();
+ const wrap=(t,w,font)=>{g.font=font;const out=[];let line='';t.split(' ').forEach(wd=>{const tt=line?line+' '+wd:wd;if(g.measureText(tt).width>w&&line){out.push(line);line=wd}else line=tt});if(line)out.push(line);return out};
+ em.forEach(e=>{const mine=own.filter(z=>zOwner(z)===e.id).sort((a,b)=>isZone(b)-isZone(a));g.fillStyle=empColor(e.id);g.beginPath();g.arc(lx+20,y+10,20,0,7);g.fill();g.fillStyle='#14181f';g.font=F(700,38);g.fillText(e.name,lx+56,y+24);y+=62;
+  const lines=wrap(mine.map(z=>z.name).join(', ')||'нет зон',lw-56,F(500,30));g.fillStyle='#4a5360';g.font=F(500,30);lines.forEach(l=>{g.fillText(l,lx+56,y+14);y+=42});y+=26});
+ g.fillStyle='#6b7480';g.font=F(500,28);g.fillText('Цвет на схеме = ответственный.',lx,Math.min(H-80,y+20));
+ try{c.toBlob(async b=>{if(!b){toast('Не удалось собрать картинку');return}if(!S.dl){toast('Сохранение файлов здесь недоступно');return}
+  try{await S.dl.save({filename:'Зоны ответственности '+dstr(new Date())+'.png',data:b});toast('Картинка сохранена')}catch(e){if(e&&e.code==='declined')return;toast('Не удалось сохранить файл')}},'image/png')}catch(e){if(!noImg)return pngZones(true);toast('Не удалось собрать картинку')}}
 
 /* ================= PDF ================= */
 const F=(w,s)=>w+' '+s+'px Onest, Arial, sans-serif';

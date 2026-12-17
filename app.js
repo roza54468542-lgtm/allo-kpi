@@ -1,4 +1,4 @@
-const APP_VER='v30';
+const APP_VER='v31';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -952,7 +952,7 @@ function zSettle(z){let[x0,y0,x1,y1]=zBox(z);const b=[x0,y0,x1,y1];
 function zGuide(d,t,z){try{zGuide2(d,t,z)}catch(_){}}
 function zGuide2(d,t,z){const svg=$('#zsvg');if(!svg||!svg.querySelectorAll||!document.createElementNS)return;svg.querySelectorAll('.zguide').forEach(n=>n.remove());const col=empColor(zOwner(z)),mk=(x1,y1,x2,y2)=>{const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('class','zguide');l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);l.setAttribute('stroke',col);l.setAttribute('pointer-events','none');svg.appendChild(l)};
  if(d.includes('w'))mk(t[0],0,t[0],PLAN.h);if(d.includes('e'))mk(t[2],0,t[2],PLAN.h);if(d.includes('n'))mk(0,t[1],PLAN.w,t[1]);if(d.includes('s'))mk(0,t[3],PLAN.w,t[3])}
-const ZCUR={},ZTW={};
+const ZCUR={},ZTW={};let ZRAF=0,ZCB=null;function zFullRaf(cb){ZCB=cb||null;if(ZRAF)return;ZRAF=requestAnimationFrame(()=>{ZRAF=0;zFull();const c=ZCB;ZCB=null;if(c)c()})}
 function zTween(z,tgt,done){if(ZTW[z.id])cancelAnimationFrame(ZTW[z.id]);
  const step=()=>{const c=ZCUR[z.id]||zEditBox(z);let fin=true;const n=c.map((v,i)=>{const dv=tgt[i]-v;if(Math.abs(dv)<0.6)return tgt[i];fin=false;return v+dv*0.3});
   ZCUR[z.id]=n;zSetPart(z,n);zFull();if(fin){ZTW[z.id]=0;delete ZCUR[z.id];zSetPart(z,tgt);zFull();done&&done()}else ZTW[z.id]=requestAnimationFrame(step)};step()}
@@ -1003,15 +1003,19 @@ document.addEventListener('pointermove',e=>{
  if(zd.mode==='tap'){if(Math.hypot(e.clientX-zd.sxp,e.clientY-zd.syp)>6){zd.mode='pan';zd.moved=false;zd.sxp=e.clientX;zd.syp=e.clientY;zd.v0=Object.assign({},zvb())}return}
  const L=zLines(zd.z),tol=zd.k*10;
  if(zd.mode==='move'){const dx=p.x-zd.sx,dy=p.y-zd.sy;if(!zd.moved&&Math.hypot(dx,dy)<8*zd.k)return;zd.moved=true;const o=zd.ob,w=o[2]-o[0],h=o[3]-o[1];
-  const sx=(a,b)=>{const l=zSnap(o[0]+dx,L.xs,tol),r=zSnap(o[2]+dx,L.xs,tol);const dl=Math.abs(l-(o[0]+dx)),dr=Math.abs(r-(o[2]+dx));return dl<=dr&&dl<=tol?l:(dr<=tol?r-w:Math.round((o[0]+dx)/5)*5)};
-  const sy=()=>{const t=zSnap(o[1]+dy,L.ys,tol),b=zSnap(o[3]+dy,L.ys,tol);const dt=Math.abs(t-(o[1]+dy)),db=Math.abs(b-(o[3]+dy));return dt<=db&&dt<=tol?t:(db<=tol?b-h:Math.round((o[1]+dy)/5)*5)};
-  const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);if(zd.rs0){const ddx=nx-o[0],ddy=ny-o[1];zd.z.rs=zd.rs0.map((v,i)=>Math.round(v+(i%2?ddy:ddx)))}zFull();return}
+  const sx=()=>Math.round(o[0]+dx),sy=()=>Math.round(o[1]+dy);
+  const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);if(zd.rs0){const ddx=nx-o[0],ddy=ny-o[1];zd.z.rs=zd.rs0.map((v,i)=>Math.round(v+(i%2?ddy:ddx)))}zFullRaf();return}
  if(zd.mode==='edge'){const o=zd.ob,d=zd.dir,min=40,dx=p.x-zd.p0.x,dy=p.y-zd.p0.y;let[x0,y0,x1,y1]=o;
-  if(d.includes('n'))y0=Math.max(0,Math.min(zObjSnap('n',o[1]+dy,[x0,y0,x1,y1],zd.z),y1-min));
-  if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(zObjSnap('s',o[3]+dy,[x0,y0,x1,y1],zd.z),y0+min));
-  if(d.includes('w'))x0=Math.max(0,Math.min(zObjSnap('w',o[0]+dx,[x0,y0,x1,y1],zd.z),x1-min));
-  if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(zObjSnap('e',o[2]+dx,[x0,y0,x1,y1],zd.z),x0+min));
-  zd.moved=true;zd.tgt=[x0,y0,x1,y1];zTween(zd.z,zd.tgt);zGuide(d,zd.tgt,zd.z)}});
+  if(d.includes('n'))y0=Math.max(0,Math.min(o[1]+dy,y1-min));
+  if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(o[3]+dy,y0+min));
+  if(d.includes('w'))x0=Math.max(0,Math.min(o[0]+dx,x1-min));
+  if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(o[2]+dx,x0+min));
+  const raw=[x0,y0,x1,y1],sn=raw.slice();
+  if(d.includes('n'))sn[1]=Math.max(0,Math.min(zObjSnap('n',y0,raw,zd.z),y1-min));
+  if(d.includes('s'))sn[3]=Math.min(PLAN.h,Math.max(zObjSnap('s',y1,raw,zd.z),sn[1]+min));
+  if(d.includes('w'))sn[0]=Math.max(0,Math.min(zObjSnap('w',x0,raw,zd.z),x1-min));
+  if(d.includes('e'))sn[2]=Math.min(PLAN.w,Math.max(zObjSnap('e',x1,raw,zd.z),sn[0]+min));
+  zd.moved=true;zd.tgt=sn;zSetPart(zd.z,raw);zFullRaf(()=>zGuide(d,sn,zd.z))}});
 function zClearTok(){try{zClearTok2()}catch(_){}}
 function zClearTok2(){document.querySelectorAll&&document.querySelectorAll('.zghost').forEach(n=>n.remove());document.querySelectorAll&&document.querySelectorAll('.ztok.lift').forEach(n=>n.classList.remove('lift'));const sv=$('#zsvg');sv&&sv.querySelectorAll('.zp.hot,.zguide').forEach(n=>{n.classList.remove('hot');if(n.classList.contains('zguide'))n.remove()})}
 window.addEventListener&&window.addEventListener('blur',()=>{zClearTok();zd=null});

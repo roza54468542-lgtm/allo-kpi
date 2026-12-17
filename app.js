@@ -1,4 +1,4 @@
-const APP_VER='v27';
+const APP_VER='v28';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -669,7 +669,10 @@ async function loadReportFile(f){
   else{toast('Пока читаю только Excel (.xlsx) и CSV');return}
   const pr=parseReport(rows);
   const saved=(S.cfg&&S.cfg.repMap)||{},savedE=(S.cfg&&S.cfg.repEmp)||{};const kp=getKpis().filter(k=>k.kind!=='ratio');
-  const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');let k=saved[hKey(h)];if(/^м[іи]гр/.test(hl)&&k==='mnp')k='nkp';if(!k){if(/нкп|^м[іи]гр/.test(hl))k='nkp';else if(/серв[іи]с/.test(hl)&&hl.indexOf('%')>=0)k='servpct'}return kp.find(x=>x.id===k)?k:''});
+  const kpn=(re,re2)=>{const x=kp.find(q=>re.test(q.name)&&re2.test(q.name));return x?x.id:''};
+  const auto=hl=>{if(/^м[іи]гр/.test(hl))return kpn(/нкп/i,/київстар|киевстар|кс|ks/i)||'nkp';if(/нкп/.test(hl)){if(/вф|vf|водаф/.test(hl))return kpn(/нкп/i,/водаф|вф|vodaf|vf/i)||'nkp';if(/кс|київстар|киевстар/.test(hl))return '__skip'}if(/серв[іи]с/.test(hl)&&hl.indexOf('%')>=0)return 'servpct';return ''};
+  const fixed=!!(S.cfg&&S.cfg.repMapV27);
+  const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');const au=auto(hl);let k;if(!fixed&&(au||/нкп|^м[іи]гр/.test(hl)))k=au;else k=saved[hKey(h)]||au;if(k==='__skip')k='';return kp.find(x=>x.id===k)?k:''});
   const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
   S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap,cum:!(S.cfg&&S.cfg.repCum===false)});
   S.ui.tab='enter';render();window.scrollTo(0,0)}
@@ -682,7 +685,7 @@ function viewImport(){
  h+='<div class="card"><h3>Цифры в отчёте</h3><div class="srow"><select class="grow" data-ch="repCum" aria-label="За что цифры в отчёте"><option value="1"'+(R.cum?' selected':'')+'>Накопительно с начала месяца</option><option value="0"'+(R.cum?'':' selected')+'>За один день</option></select></div><p class="muted" style="margin:6px 0 0">'+(R.cum?'Штуки (НКП, МНП) приложение само разнесёт по дням: сегодняшняя цифра минус прошлый загруженный отчёт этого месяца. Проценты запоминаются как последнее значение месяца.':'Каждая цифра считается дневной, штуки складываются за месяц.')+'</p></div>';
  h+='<div class="card"><h3>Кто есть кто</h3><p class="muted" style="margin:0 0 6px">Нашёл в файле '+R.emps.length+' чел. по ТТ '+R.code+'.</p>'+R.emps.map((e,i)=>
   '<div class="srow"><span class="grow">'+esc(e.name)+'</span><select data-ch="repEmp" data-i="'+i+'" aria-label="Сотрудник для '+esc(e.name)+'"><option value="">Не загружать</option>'+em.map(x=>'<option value="'+esc(x.id)+'"'+(R.empMap[i]===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
- h+='<div class="card"><h3>Куда занести колонки</h3><p class="muted" style="margin:0 0 6px">Несколько колонок можно отправить в один показатель, они сложатся: так НКП получается суммой всех операторов: «Мігр. КС» (это НКП Київстар) плюс «НКП ВФ». МНП в отчёте не берём, его добавляй вручную кнопкой «+».</p>'+
+ h+='<div class="card"><h3>Куда занести колонки</h3><p class="muted" style="margin:0 0 6px">Несколько колонок можно отправить в один показатель, они сложатся: «Мігр. КС» (это НКП Київстар) идёт в НКП Київстар, «НКП ВФ» в НКП Водафон, колонка «НКП КС» остаётся справкой. МНП в отчёте не берём, его добавляй вручную кнопкой «+».</p>'+
   R.headers.map((c,i)=>'<div class="srow"><div class="grow"><b>'+esc(c)+'</b><small style="display:block" class="muted">итог ТТ: '+fv(c,R.total?R.total[i]:null)+'</small></div><select data-ch="repCol" data-i="'+i+'" aria-label="Показатель для '+esc(c)+'"><option value="">Справка</option>'+kp.map(k=>'<option value="'+esc(k.id)+'"'+(R.colMap[i]===k.id?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select></div>').join('')+'</div>';
  h+='<div class="row-gap"><button class="btn" data-act="repSave">Сохранить в приложение</button><button class="btn ghost" data-act="repCancel">Отмена</button></div>';
  return h}
@@ -703,7 +706,7 @@ function repSave(){
  const cm=Object.assign({},(S.cfg&&S.cfg.repMap)||{}),em=Object.assign({},(S.cfg&&S.cfg.repEmp)||{});
  R.headers.forEach((h,i)=>{if(R.colMap[i])cm[hKey(h)]=R.colMap[i];else delete cm[hKey(h)]});
  R.emps.forEach((e,i)=>{if(R.empMap[i])em[normName(e.name)]=R.empMap[i]});
- saveCfg({repMap:cm,repEmp:em});
+ saveCfg({repMap:cm,repEmp:em,repMapV27:true});
  S.ui.date=date;S.ui.ym=date.slice(0,7);S.rep=null;S._keep=true;render();toast('Загружено: '+n+' сотр.')}
 function saveReport(date,eid,headers,vals){const id=date+'_'+eid,doc={d:date,e:eid,month:date.slice(0,7),h:headers.slice(),c:vals.map(v=>v==null?null:v)};
  D().reports=D().reports||{};D().reports[id]=doc;if(live())qWrite('reports/'+id,()=>S.db.doc('reports/'+id).set(clone(doc)))}
@@ -1131,12 +1134,15 @@ function qaAdd(kid){const q=qaState();const k=getKpis().find(x=>x.id===kid);if(!
  setEntry(q.date,q.eid,kid,nv);const e=q.em.find(x=>x.id===q.eid);(S.ui.qaLog=S.ui.qaLog||[]).push({d:q.date,e:q.eid,k:kid,dv:nv-cur,t:(e?e.name:'')+': '+k.name+' '+(nv>cur?'+1':'−1')});S._keep=true;render()}
 function qaUndo(){const l=(S.ui.qaLog||[]).pop();if(!l)return;const cur=entryVal(l.d,l.e,l.k);setEntry(l.d,l.e,l.k,Math.max(0,cur-l.dv));S._keep=true;render()}
 /* ================= contest ================= */
-const cDefault=()=>{const ks=getKpis(),has=id=>ks.some(k=>k.id===id),o=[];if(has('nkp'))o.push({id:'c1',name:'Лучший по НКП',kpi:'nkp',n:1});if(has('mnp'))o.push({id:'c2',name:'Лучший по МНП',kpi:'mnp',n:1});if(has('servpct'))o.push({id:'c3',name:'Лучший по сервисам',kpi:'servpct',n:1});return o};
+const cDefault=()=>{const ks=getKpis(),has=id=>ks.some(k=>k.id===id),o=[];if(cMembers('g:nkp').length)o.push({id:'c1',name:'Лучший по НКП',kpi:'g:nkp',n:1});if(cMembers('g:mnp').length)o.push({id:'c2',name:'Лучший по МНП',kpi:'g:mnp',n:1});if(has('servpct'))o.push({id:'c3',name:'Лучший по сервисам',kpi:'servpct',n:1});return o};
 const cfgNow=()=>S.demo?S.demoData.cfg:S.cfg;
 const cGet=ym=>{const C=(cfgNow().contests)||{};return C[ym]?{cats:C[ym].cats||[],win:C[ym].win||null,at:C[ym].at||''}:{cats:cDefault(),win:null,at:''}};
 function cSave(ym,o){const C=Object.assign({},cfgNow().contests||{});C[ym]={cats:o.cats,win:o.win||null,at:o.at||''};saveCfg({contests:C})}
-function cRows(cat,ym){const k=getKpis().find(x=>x.id===cat.kpi);if(!k)return null;const to=ym+'-'+pad(dim(ym));
- const rows=getEmps().map(e=>({e,v:factOf(k,e.id,ym+'-01',to).f}));rows.sort((a,b)=>b.v-a.v||String(a.e.name).localeCompare(String(b.e.name)));
+const cG={'g:nkp':{n:'НКП, все операторы',re:/нкп|nkp/i},'g:mnp':{n:'МНП, все операторы',re:/мнп|mnp/i}};
+const cGid=id=>id==='nkp'?'g:nkp':id==='mnp'?'g:mnp':id;
+function cMembers(gid){const g=cG[gid];return getKpis().filter(x=>x.kind==='sum'&&(g.re.test(x.name)||g.re.test(x.id)))}
+function cRows(cat,ym){const gid=cGid(cat.kpi);let k,mem=null;if(cG[gid]){mem=cMembers(gid);if(!mem.length)return null;k={id:gid,name:cG[gid].n+(mem.length>1?' ('+mem.map(m=>m.name).join(' + ')+')':''),kind:'sum'}}else k=getKpis().find(x=>x.id===cat.kpi);if(!k)return null;const to=ym+'-'+pad(dim(ym));
+ const rows=getEmps().map(e=>({e,v:mem?mem.reduce((t,m)=>t+factOf(m,e.id,ym+'-01',to).f,0):factOf(k,e.id,ym+'-01',to).f}));rows.sort((a,b)=>b.v-a.v||String(a.e.name).localeCompare(String(b.e.name)));
  let pl=0;rows.forEach((r,i)=>{if(i===0||Math.round(r.v*100)!==Math.round(rows[i-1].v*100))pl=i+1;r.place=pl});return{k,rows}}
 function cCard(cat,ym){const o=cRows(cat,ym);if(!o)return '<div class="card"><h3>'+esc(cat.name)+'</h3><p class="muted">Показатель удалён. Выбери другой в настройках конкурса.</p></div>';
  const {k,rows}=o,lead=rows.length?rows[0].v:0,n=Math.max(1,+cat.n||1),any=rows.some(r=>r.v>0);
@@ -1147,7 +1153,7 @@ function cCard(cat,ym){const o=cRows(cat,ym);if(!o)return '<div class="card"><h3
 function viewContest(){const ym=S.ui.ym,C=cGet(ym),edit=!!S.ui.cEdit,ks=getKpis();
  let h='<div class="card pbar"><h3>Конкурс</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="cEdit">'+(edit?'Готово':'Настроить')+'</button><button class="btn ghost" data-act="pdfContest"'+(S.dl?'':' disabled')+'>PDF</button></div></div>'+monthNav();
  if(C.win){h+='<div class="card cwin"><h3>Итоги зафиксированы'+(C.at?' · '+esc(dLabel(C.at)):'')+'</h3>'+C.cats.map(cat=>{const w=C.win[cat.id]||[];return '<div class="cwl"><b>'+esc(cat.name)+'</b><span>'+(w.length?w.map(x=>esc(x.name)+' <small>'+esc(x.v)+'</small>').join(', '):'нет победителя')+'</span></div>'}).join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cUnlock">Снять фиксацию</button></div></div>'}
- if(edit){h+='<div class="card"><h3>Номинации</h3>'+C.cats.map((c,i)=>'<div class="crow2"><input class="grow" value="'+esc(c.name)+'" data-ch="cName" data-i="'+i+'" aria-label="Название номинации"><select data-ch="cKpi" data-i="'+i+'" aria-label="Показатель">'+ks.map(k=>'<option value="'+esc(k.id)+'"'+(k.id===c.kpi?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select><select data-ch="cN" data-i="'+i+'" aria-label="Сколько победителей">'+[1,2,3].map(n=>'<option value="'+n+'"'+((+c.n||1)===n?' selected':'')+'>'+n+' поб.</option>').join('')+'</select><button class="ib" data-act="cDel" data-i="'+i+'" aria-label="Удалить номинацию">×</button></div>').join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cAdd">+ Номинация</button></div></div>'}
+ if(edit){h+='<div class="card"><h3>Номинации</h3>'+C.cats.map((c,i)=>'<div class="crow2"><input class="grow" value="'+esc(c.name)+'" data-ch="cName" data-i="'+i+'" aria-label="Название номинации"><select data-ch="cKpi" data-i="'+i+'" aria-label="Показатель">'+Object.keys(cG).map(g=>'<option value="'+g+'"'+(g===cGid(c.kpi)?' selected':'')+'>'+cG[g].n+'</option>').join('')+ks.filter(k=>k.id!=='nkp'&&k.id!=='mnp').map(k=>'<option value="'+esc(k.id)+'"'+(k.id===c.kpi?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select><select data-ch="cN" data-i="'+i+'" aria-label="Сколько победителей">'+[1,2,3].map(n=>'<option value="'+n+'"'+((+c.n||1)===n?' selected':'')+'>'+n+' поб.</option>').join('')+'</select><button class="ib" data-act="cDel" data-i="'+i+'" aria-label="Удалить номинацию">×</button></div>').join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cAdd">+ Номинация</button></div></div>'}
  if(!C.cats.length)return h+'<div class="card"><p class="muted">Номинаций нет. Нажми «Настроить» и добавь первую.</p></div>';
  h+=C.cats.map(c=>cCard(c,ym)).join('');
  if(!C.win)h+='<div class="card"><p class="muted" style="margin:0 0 8px">Когда конкурс закончится, зафиксируй итоги. Они запомнятся даже если цифры потом изменятся.</p><button class="btn" data-act="cLock">Зафиксировать победителей</button></div>';

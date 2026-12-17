@@ -1,4 +1,4 @@
-const APP_VER='v39';
+const APP_VER='v40';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -1077,7 +1077,7 @@ async function zonesPages(noImg){
  try{zs.filter(ownable).sort((a,b)=>(zRank(a)-zRank(b))||(zArea(b)-zArea(a))).forEach(z=>{const st=zStyle(z),P=new Path2D(zD(z)),zn=isZone(z);g.save();g.translate(ox,oy);g.scale(sc,sc);
    g.globalAlpha=zn?Math.max(st.fo,.18):Math.max(st.fo,.38);g.fillStyle=st.fill;g.fill(P);g.globalAlpha=1;
    if(zOwner(z)||zn){g.strokeStyle=st.fill;g.lineWidth=(zn?7:4)/sc*1.0;g.lineJoin='round';g.setLineDash(zn?[]:[]);g.stroke(P)}g.restore()});
-  zs.filter(z=>isZone(z)&&z.name).forEach(z=>{const b=zBox(z);g.save();g.font=F(700,34);g.textAlign='center';g.textBaseline='middle';const t=z.name,x=ox+(b[0]+b[2])/2*sc,y=oy+(b[1]+b[3])/2*sc,w=g.measureText(t).width+28;g.fillStyle='rgba(255,255,255,.92)';rr(g,x-w/2,y-27,w,54,12);g.fill();g.strokeStyle=empColor(zOwner(z));g.lineWidth=3;g.stroke();g.fillStyle='#14181f';g.fillText(t,x,y+1);g.restore()})}
+  zs.filter(z=>isZone(z)&&z.name).forEach(z=>{const eo=em.find(e=>e.id===zOwner(z)),t=z.name==='Новая зона'?(eo?eo.name:''):z.name;if(!t)return;const b=zBox(z);g.save();g.font=F(700,34);g.textAlign='center';g.textBaseline='middle';const x=ox+(b[0]+b[2])/2*sc,y=oy+(b[1]+b[3])/2*sc,w=g.measureText(t).width+28;g.fillStyle='rgba(255,255,255,.92)';rr(g,x-w/2,y-27,w,54,12);g.fill();g.strokeStyle=empColor(zOwner(z));g.lineWidth=3;g.stroke();g.fillStyle='#14181f';g.fillText(t,x,y+1);g.restore()})}
  finally{S.ui.zImg=keep;S.ui.zSel=keepSel;S.ui.zMulti=keepMulti}
  g.textAlign='left';g.textBaseline='alphabetic';
  // legend chips like in the app, bottom-left of the map

@@ -1,4 +1,4 @@
-const APP_VER='v22';
+const APP_VER='v23';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -172,6 +172,7 @@ const entryVal=(date,emp,key)=>{const e=D().entries[eKey(date,emp)];return e&&e.
 
 /* ================= Firebase ================= */
 const DL={save:async({filename,data})=>{const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},1500)}};
+S.dl=DL;
 let FS=null;
 function flat(o,p,out){for(const k in o){const v=o[k],key=p?p+'.'+k:k;
  if(v&&typeof v==='object'&&!Array.isArray(v)){if(v.__delete__)out[key]=firebase.firestore.FieldValue.delete();else flat(v,key,out)}else out[key]=v}return out}
@@ -1065,8 +1066,8 @@ async function savePdf(c,name){
  try{await S.dl.save({filename:name,data:toPdfBlob(c)});toast('Файл сохранён')}
  catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'Откройте приложение в браузере или на компьютере, чтобы сохранить файл':'Не удалось сохранить файл')}}
 async function fontsReady(){try{await Promise.all([document.fonts.load('700 30px Onest'),document.fonts.load('500 26px Onest'),document.fonts.load('600 22px Onest')])}catch(e){}}
-const COLS=[{t:'Показатель',w:340},{t:'План',w:130,al:'r'},{t:'Факт',w:130,al:'r'},{t:'Выполнено',w:150,al:'r'},{t:'Осталось',w:130,al:'r'},{t:'Прогноз',w:130,al:'r'},{t:'Прошл. мес.',w:90,al:'r'}];
-function kpiRows(cs){return cs.map(x=>{const c=x.c,ra=x.isR(k);return[{t:x.k.name,b:1},{t:c.plan>0?fmtK(x.k,c.plan):'—'},{t:fmtK(x.k,c.fact)},{t:pc(c.pct),c:stCol(c.st),b:1},{t:ra?'—':(c.remaining==null?'—':fmt(c.remaining))},{t:ra?'—':(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—')},{t:c.hasPrev?fmtK(x.k,c.prev):'—'}]})}
+const COLS=[{t:'Показатель',w:290},{t:'План',w:125,al:'r'},{t:'Факт',w:135,al:'r'},{t:'Выполнено',w:150,al:'r'},{t:'Осталось',w:125,al:'r'},{t:'Прогноз',w:125,al:'r'},{t:'Прошл.',w:150,al:'r'}];
+function kpiRows(cs){return cs.map(x=>{const c=x.c,ra=isR(x.k);return[{t:x.k.name,b:1},{t:c.plan>0?fmtK(x.k,c.plan):'—'},{t:fmtK(x.k,c.fact)},{t:pc(c.pct),c:stCol(c.st),b:1},{t:ra?'—':(c.remaining==null?'—':fmt(c.remaining))},{t:ra?'—':(c.plan>0&&c.forecast!=null?fmt(c.forecast):'—')},{t:c.hasPrev?fmtK(x.k,c.prev):'—'}]})}
 async function pdfEmp(id){
  const e=getEmps().find(x=>x.id===id);if(!e)return;await fontsReady();
  const ym=S.ui.ym;const kp=getKpis();const cs=kp.map(k=>({k,c:calc(k,e.id,'month',ym,'')}));
@@ -1105,11 +1106,11 @@ function viewContest(){const ym=S.ui.ym,C=cGet(ym),edit=!!S.ui.cEdit,ks=getKpis(
  return h}
 function cLock(){const ym=S.ui.ym,C=cGet(ym),win={};C.cats.forEach(cat=>{const o=cRows(cat,ym);if(!o)return;const n=Math.max(1,+cat.n||1);win[cat.id]=o.rows.slice(0,n).filter(r=>r.v>0).map(r=>({e:r.e.id,name:r.e.name,v:fmtK(o.k,r.v)}))});cSave(ym,{cats:C.cats,win,at:dstr(new Date())});render();toast('Итоги зафиксированы')}
 async function pdfContest(){await fontsReady();const ym=S.ui.ym,C=cGet(ym);
- const c=pdfFrame('Конкурс','Конкурс за '+mLabel(ym).toLowerCase()+(C.at?', итоги от '+dLabel(C.at):''),(g,W,H)=>{let y=250;
+ const c=pdfFrame('Конкурс','Конкурс за '+mLabel(ym).toLowerCase()+(C.at?', итоги от '+dLabel(C.at):''),(g,W,H)=>{let y=360;
   C.cats.forEach(cat=>{const o=cRows(cat,ym);if(!o)return;const n=Math.max(1,+cat.n||1),lead=o.rows.length?o.rows[0].v:0;
    g.fillStyle='#14181f';g.font=F(700,32);g.textAlign='left';g.fillText(cat.name+' · '+o.k.name,70,y);
    y=drawTable(g,70,y+24,[{t:'Место',w:170},{t:'Сотрудник',w:620},{t:o.k.name,w:290,al:'r'}],o.rows.map((r,i)=>{const w=i<n&&r.v>0&&lead>0;const col=w?'#157a3e':undefined;return[{t:String(r.place),b:w,c:col},{t:r.e.name,b:w,c:col},{t:fmtK(o.k,r.v),b:w,c:col}]}))+60});
-  g.fillStyle='#6b7480';g.font=F(500,22);g.fillText('Зелёным отмечены призовые места.',70,Math.min(y,H-60))});
+  g.textAlign='left';g.fillStyle='#6b7480';g.font=F(500,22);g.fillText('Зелёным отмечены призовые места.',70,Math.min(y,H-60))});
  savePdf(c,'Конкурс '+ym+'.pdf')}
 async function pdfStore(){
  await fontsReady();const ym=S.ui.ym;const kp=getKpis();const cs=kp.map(k=>({k,c:calc(k,null,'month',ym,'')}));const R=rank('month',ym,'');

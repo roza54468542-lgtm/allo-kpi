@@ -1,4 +1,4 @@
-const APP_VER='v35';
+const APP_VER='v36';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -822,7 +822,7 @@ function zD(z){if(z.rs&&z.rs.length>=8)return zOutline(zRects(z)).map(l=>'M'+l.m
 function zFixRect(z){if(z.kind!=='zone'||isRect(z.pts))return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<z.pts.length;i+=2){x0=Math.min(x0,z.pts[i]);x1=Math.max(x1,z.pts[i]);y0=Math.min(y0,z.pts[i+1]);y1=Math.max(y1,z.pts[i+1])}
  z.pts=rectPts([x0,y0,x1,y1]);if(!ZFIXED[z.id]){ZFIXED[z.id]=1;setTimeout(()=>{try{saveZone(z)}catch(_){}},400)}}
 const ZLEG={};
-function zLegacy(z){if(z.kind)return false;if(!ZLEG[z.id]){ZLEG[z.id]=1;setTimeout(()=>{try{delZoneDb(z.id)}catch(_){}},500)}return true}
+function zLegacy(z){if(z.kind&&!(z.kind==='obj'&&!z.pk))return false;if(!ZLEG[z.id]){ZLEG[z.id]=1;setTimeout(()=>{try{delZoneDb(z.id)}catch(_){}},500)}return true}
 const getZones=()=>(D().zones||[]).filter(z=>z&&z.pts&&z.pts.length>=6&&!zLegacy(z)&&(zFixRect(z),true)).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
 const isZone=z=>z.kind==='zone';
 const zt=z=>z.t||(isZone(z)?'zone':'furn');
@@ -986,10 +986,10 @@ document.addEventListener('pointerdown',e=>{
  if(edit&&sel&&eh){ZBASE=sel.rs?{id:sel.id,rs0:sel.rs.slice(),ob:zBoxOf(zRects(sel))}:null;zd={mode:'edge',z:sel,dir:eh.dataset.e,ob:zEditBox(sel),orig:sel.pts.slice(),id:e.pointerId,moved:false,k:p.k,p0:p};e.preventDefault();return}
  if(zg){let z=getZones().find(q=>q.id===zg.dataset.z);
   if((e.ctrlKey||e.shiftKey||e.metaKey)&&e.pointerType==='mouse'&&z&&ownable(z)){const m=S.ui.zMulti||(S.ui.zMulti=[]),i=m.indexOf(z.id);if(i>=0)m.splice(i,1);else{if(S.ui.zSel&&m.indexOf(S.ui.zSel)<0)m.push(S.ui.zSel);m.push(z.id)}S.ui.zSel=null;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();zd=null;return}
-  if(edit&&!S.ui.zInt&&z&&!isZone(z)){const b=zBox(z),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;z=getZones().filter(q=>isZone(q)&&zIn(q,cx,cy)).sort((a,c)=>zArea(a)-zArea(c))[0]||null;
+  if(edit&&!S.ui.zInt&&z&&!isZone(z)){const z0=z,b=zBox(z),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;z=getZones().filter(q=>isZone(q)&&zIn(q,cx,cy)).sort((a,c)=>zArea(a)-zArea(c))[0]||(ownable(z0)?z0:null);
    if(!z){zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false};return}}
   S.ui.zMulti=[];
-  zd={mode:edit?(isZone(z)||S.ui.zInt?'move':'tap'):'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),rs0:z.rs&&z.rs.slice(),ob:zBox(z),moved:false,k:p.k};
+  zd={was:S.ui.zSel===z.id,mode:edit?(isZone(z)||S.ui.zInt?'move':'tap'):'tap',z,id:e.pointerId,sx:p.x,sy:p.y,sxp:e.clientX,syp:e.clientY,orig:z.pts.slice(),rs0:z.rs&&z.rs.slice(),ob:zBox(z),moved:false,k:p.k};
   if(edit&&S.ui.zSel!==z.id){S.ui.zSel=z.id;zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
  if(e.pointerType==='mouse'&&e.button===0&&!zSpace){zd={mode:'marq',id:e.pointerId,x0:p.x,y0:p.y,x1:p.x,y1:p.y,add:e.shiftKey||e.ctrlKey||e.metaKey,moved:false,k:p.k,sxp:e.clientX,syp:e.clientY};e.preventDefault();return}
  zd={mode:'pan',id:e.pointerId,sxp:e.clientX,syp:e.clientY,v0:Object.assign({},zvb()),moved:false}});
@@ -1044,7 +1044,7 @@ function zUp(e){ZBASE=null;
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();return}
  if(d.mode==='tap'||(d.mode==='pan'&&!d.moved)){const p=d.z;
   if(p&&S.ui.zPaint){zAssign(p.id,S.ui.zPaint);return}
-  if(p){S.ui.zSel=S.ui.zSel===p.id?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
+  if(p){S.ui.zSel=d.was?null:p.id}else if(S.ui.zSel){S.ui.zSel=null}
   zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels();S.arm=null;return}
  if(d.mode==='edge')zClearTok();
  if(d.mode==='move'||d.mode==='edge'){if(d.moved)saveZone(d.z);zFull();const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}}

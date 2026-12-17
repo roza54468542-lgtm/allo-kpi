@@ -1015,7 +1015,7 @@ document.addEventListener('pointermove',e=>{
   if(d.includes('s'))sn[3]=Math.min(PLAN.h,Math.max(zObjSnap('s',y1,raw,zd.z),sn[1]+min));
   if(d.includes('w'))sn[0]=Math.max(0,Math.min(zObjSnap('w',x0,raw,zd.z),x1-min));
   if(d.includes('e'))sn[2]=Math.min(PLAN.w,Math.max(zObjSnap('e',x1,raw,zd.z),sn[0]+min));
-  zd.moved=true;zd.tgt=sn;zSetPart(zd.z,raw);zFullRaf(()=>zGuide(d,sn,zd.z))}});
+  zd.moved=true;zd.tgt=sn;zSetPart(zd.z,raw);{const zz=zd.z;zFullRaf(()=>{if(zd&&zd.mode==='edge')zGuide(d,sn,zz)})}}});
 function zClearTok(){try{zClearTok2()}catch(_){}}
 function zClearTok2(){document.querySelectorAll&&document.querySelectorAll('.zghost').forEach(n=>n.remove());document.querySelectorAll&&document.querySelectorAll('.ztok.lift').forEach(n=>n.classList.remove('lift'));const sv=$('#zsvg');sv&&sv.querySelectorAll('.zp.hot,.zguide').forEach(n=>{n.classList.remove('hot');if(n.classList.contains('zguide'))n.remove()})}
 window.addEventListener&&window.addEventListener('blur',()=>{zClearTok();zd=null});

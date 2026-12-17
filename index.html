@@ -287,6 +287,18 @@ html{background:var(--bg)}
 .cv{font-weight:700;text-align:right;white-space:nowrap}.cv small{display:block;font-weight:500;color:var(--muted);font-size:11px}
 .cwl{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}.cwl span{text-align:right}
 .crow2{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.crow2 select{max-width:48%}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:32px;line-height:1;box-shadow:0 8px 22px -6px rgba(0,0,0,.45)}
+@media (min-width:860px){.fab{bottom:28px;right:28px}}
+.qa-back{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45)}
+.qa{position:fixed;z-index:41;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px -10px rgba(0,0,0,.5)}
+@media (min-width:860px){.qa{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:520px;border-radius:20px}}
+.qa-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:18px}
+.qa-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.qa-row input{flex:1;min-width:0}
+.qa-emps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--fg);padding:10px 16px;border-radius:999px;font-size:15px;font-weight:500}.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.qa-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.qk{display:grid;gap:2px;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);min-width:0}.qk b{font-size:16px}.qk small{color:var(--muted)}.qk:active{transform:scale(.97)}.qk.minus{border-color:var(--bad)}
+.qa-log{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}.qa-log span{background:var(--surface-2,#eef0f3);padding:4px 10px;border-radius:999px}
 </style>
 </head>
 <body>
@@ -295,7 +307,7 @@ html{background:var(--bg)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="firebase-config.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

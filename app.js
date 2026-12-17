@@ -1,4 +1,4 @@
-const APP_VER='v23';
+const APP_VER='v24';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -483,7 +483,7 @@ function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
  return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти">⏻</button></div></header>'+
-  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'}
+  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
 function render(){
  const app=$('#app');if(!app)return;
  let html;
@@ -537,6 +537,12 @@ function act(a,t){
   case 'zPreset':zPreset();return;
   case 'zRotate':zRotate();return;
   case 'zZoom':zoomBtn(+d.d);return;
+  case 'qaOpen':S.ui.qa=true;S.ui.qaDate=dstr(new Date());S._keep=true;render();return;
+  case 'qaClose':S.ui.qa=false;S._keep=true;render();return;
+  case 'qaEmp':S.ui.qaEmp=d.id;S._keep=true;render();return;
+  case 'qaMode':S.ui.qaMinus=!S.ui.qaMinus;S._keep=true;render();return;
+  case 'qaAdd':qaAdd(d.k);return;
+  case 'qaUndo':qaUndo();return;
   case 'cEdit':S.ui.cEdit=!S.ui.cEdit;S._keep=true;render();return;
   case 'cAdd':{const ym=S.ui.ym,C=cGet(ym),ks=getKpis();if(!ks.length)return;C.cats.push({id:nid('c'),name:'Новая номинация',kpi:ks[0].id,n:1});cSave(ym,C);S._keep=true;render();return}
   case 'cDel':{const ym=S.ui.ym,C=cGet(ym);C.cats.splice(+d.i,1);cSave(ym,C);S._keep=true;render();return}
@@ -567,6 +573,7 @@ function ch(a,t){
    if(a==='kName'){const n=t.value.trim();if(!n)return;k.name=n}else if(a==='kGroup')k.group=t.value.trim()||'Показатели';else k.kind=t.value==='ratio'?'ratio':t.value==='pct'?'pct':'sum';
    saveKpi(k);toast('Сохранено');return}
   case 'repFile':{const f=t.files&&t.files[0];t.value='';if(f)loadReportFile(f);return}
+  case 'qaDate':if(t.value){S.ui.qaDate=t.value;S._keep=true;render()}return;
   case 'cName':case 'cKpi':case 'cN':{const ym=S.ui.ym,C=cGet(ym),c=C.cats[+d.i];if(!c)return;if(a==='cName')c.name=t.value.trim()||c.name;else if(a==='cKpi')c.kpi=t.value;else c.n=+t.value||1;cSave(ym,C);S._keep=true;render();return}
   case 'repDate':if(S.rep&&t.value)S.rep.date=t.value;return;
   case 'repCum':if(S.rep){S.rep.cum=t.value==='1';saveCfg({repCum:S.rep.cum});S._keep=true;render()}return;
@@ -1082,6 +1089,17 @@ async function pdfEmp(id){
   g.fillText('Цвет процента: зелёный — прогноз 100% и выше, жёлтый — 80–99%, красный — ниже 80%.',70,H-110);
   g.fillText('Осталось и прогноз считаются по календарным дням. «Прошл. мес.» — тот же период прошлого месяца.',70,H-76)});
  savePdf(c,'Показатели '+e.name+' '+ym+'.pdf')}
+/* ================= quick add ================= */
+function qaState(){const em=getEmps();const eid=em.find(e=>e.id===S.ui.qaEmp)?S.ui.qaEmp:(em[0]&&em[0].id);return{em,eid,date:S.ui.qaDate||dstr(new Date()),kp:getKpis().filter(k=>!isR(k)),minus:!!S.ui.qaMinus}}
+function qaSheet(){if(!S.ui.qa)return '';const q=qaState();if(!q.eid)return '';const log=(S.ui.qaLog||[]).slice(-3).reverse();
+ return '<div class="qa-back" data-act="qaClose"></div><div class="qa" role="dialog" aria-label="Быстро добавить"><div class="qa-h"><b>Быстро добавить</b><button class="ib" data-act="qaClose" aria-label="Закрыть">×</button></div>'+
+  '<div class="qa-row"><input type="date" data-ch="qaDate" value="'+esc(q.date)+'" aria-label="Дата"><button class="btn '+(q.minus?'danger':'ghost')+'" data-act="qaMode">'+(q.minus?'Режим: −1':'Режим: +1')+'</button></div>'+
+  '<div class="qa-emps">'+q.em.map(e=>'<button class="chip'+(e.id===q.eid?' on':'')+'" data-act="qaEmp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')+'</div>'+
+  '<div class="qa-grid">'+q.kp.map(k=>{const v=entryVal(q.date,q.eid,k.id);return '<button class="qk'+(q.minus?' minus':'')+'" data-act="qaAdd" data-k="'+esc(k.id)+'"><b>'+esc(k.name)+'</b><small>за день: '+fmt(v)+'</small></button>'}).join('')+'</div>'+
+  (log.length?'<div class="qa-log">'+log.map(l=>'<span>'+esc(l.t)+'</span>').join('')+'<button class="btn ghost" data-act="qaUndo">Отменить последнее</button></div>':'<p class="muted" style="margin:10px 0 0;font-size:13px">Выбери сотрудника и нажми на показатель. Каждое нажатие добавляет одну штуку за выбранный день.</p>')+'</div>'}
+function qaAdd(kid){const q=qaState();const k=getKpis().find(x=>x.id===kid);if(!k||!q.eid)return;const cur=entryVal(q.date,q.eid,kid),nv=Math.max(0,cur+(q.minus?-1:1));if(nv===cur)return;
+ setEntry(q.date,q.eid,kid,nv);const e=q.em.find(x=>x.id===q.eid);(S.ui.qaLog=S.ui.qaLog||[]).push({d:q.date,e:q.eid,k:kid,dv:nv-cur,t:(e?e.name:'')+': '+k.name+' '+(nv>cur?'+1':'−1')});S._keep=true;render()}
+function qaUndo(){const l=(S.ui.qaLog||[]).pop();if(!l)return;const cur=entryVal(l.d,l.e,l.k);setEntry(l.d,l.e,l.k,Math.max(0,cur-l.dv));S._keep=true;render()}
 /* ================= contest ================= */
 const cDefault=()=>{const ks=getKpis(),has=id=>ks.some(k=>k.id===id),o=[];if(has('nkp'))o.push({id:'c1',name:'Лучший по НКП',kpi:'nkp',n:1});if(has('mnp'))o.push({id:'c2',name:'Лучший по МНП',kpi:'mnp',n:1});if(has('servpct'))o.push({id:'c3',name:'Лучший по сервисам',kpi:'servpct',n:1});return o};
 const cfgNow=()=>S.demo?S.demoData.cfg:S.cfg;

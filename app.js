@@ -1,4 +1,4 @@
-const APP_VER='v37';
+const APP_VER='v38';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -1059,20 +1059,10 @@ function zAdd(kind){const dd=D();dd.zones=dd.zones||[];const b=zvb(),cx=Math.rou
  const z={id:nid('z'),kind:T[3],name:T[0],pts,emp:''};if(kind==='wall')z.t='wall';dd.zones.push(z);if(!S.demo)S.zones=dd.zones;saveZone(z);S.ui.zSel=z.id;S._keep=true;render()}
 function zoomBtn(d){if(d===0){S.zv=null}else{const v=zvb(),nw=Math.max(520,Math.min(PLAN.w,v.w*(d>0?0.7:1.4))),nh=nw*PLAN.h/PLAN.w;S.zv={x:v.x+(v.w-nw)/2,y:v.y+(v.h-nh)/2,w:nw};zclamp()}zApplyView()}
 const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
-async function pdfZones(){
- await fontsReady();const zs=getZones();
- const c=pdfFrame('Зоны ответственности','Расстановка на '+dLabel(dstr(new Date())),(g,W,H)=>{
-  const sc=1100/PLAN.w,ox=70,oy=310,ph=PLAN.h*sc;g.fillStyle='#fff';g.fillRect(ox,oy,1100,ph);g.strokeStyle='#d8dee6';g.lineWidth=2;g.strokeRect(ox,oy,1100,ph);
-  zs.slice().sort((a,b)=>(zRank(a)-zRank(b))||(zArea(b)-zArea(a))).forEach(z=>{const st=zStyle(z);const P=new Path2D(zD(z));g.save();g.translate(ox,oy);g.scale(sc,sc);g.globalAlpha=st.fo;g.fillStyle=st.fill;g.fill(P);g.globalAlpha=1;g.strokeStyle=st.stroke;g.lineWidth=Math.max(1.5/sc,st.sw*1.3);g.lineJoin='round';g.stroke(P);g.restore();
-   const t=zt(z);if(t!=='wall'&&t!=='zone'&&z.name){const b=zBox(z),w=(b[2]-b[0])*sc,h=(b[3]-b[1])*sc;if(Math.min(w,h)>12){const tall=h>w*1.25,L=tall?h:w,Sh=tall?w:h,fs=Math.min(15,Sh*.62,L/(Math.max(3,z.name.length)*.56));
-    if(fs>=6){g.save();g.translate(ox+(b[0]+b[2])/2*sc,oy+(b[1]+b[3])/2*sc);if(tall)g.rotate(-Math.PI/2);g.fillStyle='#222';g.font=F(500,fs);g.textAlign='center';g.textBaseline='middle';g.fillText(z.name,0,0);g.restore()}}}});
-  g.textAlign='left';g.textBaseline='alphabetic';
-  const own=zs.filter(ownable),em=getEmps();const rows=em.map(e=>{const mine=own.filter(z=>zOwner(z)===e.id).sort((a,b)=>isZone(b)-isZone(a));return [{t:e.name,b:1,c:empColor(e.id)},{t:mine.map(z=>(isZone(z)?'▭ ':'')+z.name).join(', ')||'—'}]});
-  const none=own.filter(z=>!em.find(e=>e.id===zOwner(z))&&!isZone(z));if(none.length)rows.push([{t:'Без ответственного',b:1,c:'#6b7480'},{t:none.map(z=>z.name).join(', ')}]);
-  const y=drawTable(g,70,oy+ph+50,[{t:'Сотрудник',w:260},{t:'Зоны и объекты',w:840}],rows);g.fillStyle='#6b7480';g.font=F(500,22);g.fillText('Цвет на схеме = ответственный.',70,y+34)});
+async function pdfZones(){let c=await zonesCanvas();try{c.toDataURL('image/jpeg',0.5)}catch(e){c=await zonesCanvas(true)}
  savePdf(c,'Зоны ответственности '+dstr(new Date())+'.pdf')}
 
-async function pngZones(noImg){
+async function zonesCanvas(noImg){
  await fontsReady();const zs=getZones(),W=3508,H=2480,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='left';
  g.fillStyle='#14181f';g.font=F(700,64);g.fillText(storeName()+' · зоны ответственности',80,120);
@@ -1090,9 +1080,16 @@ async function pngZones(noImg){
  const lx=ox+mw+60,lw=W-80-lx;let y=oy+10;g.fillStyle='#14181f';g.font=F(700,40);g.fillText('Кто за что отвечает',lx,y+30);y+=80;
  const own=zs.filter(ownable),em=getEmps();
  const wrap=(t,w,font)=>{g.font=font;const out=[];let line='';t.split(' ').forEach(wd=>{const tt=line?line+' '+wd:wd;if(g.measureText(tt).width>w&&line){out.push(line);line=wd}else line=tt});if(line)out.push(line);return out};
- em.forEach(e=>{const mine=own.filter(z=>zOwner(z)===e.id).sort((a,b)=>isZone(b)-isZone(a));g.fillStyle=empColor(e.id);g.beginPath();g.arc(lx+20,y+10,20,0,7);g.fill();g.fillStyle='#14181f';g.font=F(700,38);g.fillText(e.name,lx+56,y+24);y+=62;
-  const lines=wrap(mine.map(z=>z.name).join(', ')||'нет зон',lw-56,F(500,30));g.fillStyle='#4a5360';g.font=F(500,30);lines.forEach(l=>{g.fillText(l,lx+56,y+14);y+=42});y+=26});
- g.fillStyle='#6b7480';g.font=F(500,28);g.fillText('Цвет на схеме = ответственный.',lx,Math.min(H-80,y+20));
+ const cnt=n=>n+' '+(n%10===1&&n%100!==11?'объект':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'объекта':'объектов'));
+ const rowsD=em.map(e=>{const mine=own.filter(z=>zOwner(z)===e.id),zn=mine.filter(isZone),ob=mine.length-zn.length;return{e,txt:(zn.map(z=>z.name).join(', ')||'зон нет')+(ob?' · '+cnt(ob):'')}});
+ const none=own.filter(z=>!em.find(e=>e.id===zOwner(z))&&!isZone(z));if(none.length)rowsD.push({e:{id:'',name:'Без ответственного'},txt:cnt(none.length)});
+ let fs=38,total=1e9;const avail=H-80-y-70;
+ for(;fs>=24;fs-=2){total=0;rowsD.forEach(r=>{total+=fs*2.3+wrap(r.txt,lw-56,F(500,fs)).length*(fs*1.4)+fs*.9});if(total<=avail)break}
+ rowsD.forEach(r=>{g.fillStyle=r.e.id?empColor(r.e.id):'#6b7480';g.beginPath();g.arc(lx+16,y+fs*.7,fs*.55,0,7);g.fill();g.fillStyle='#14181f';g.font=F(700,Math.round(fs*1.25));g.fillText(r.e.name,lx+50,y+fs*1.1);y+=fs*2.3;
+  g.fillStyle='#4a5360';g.font=F(500,fs);wrap(r.txt,lw-56,F(500,fs)).forEach(l=>{g.fillText(l,lx+50,y);y+=fs*1.4});y+=fs*.9});
+ g.fillStyle='#6b7480';g.font=F(500,26);g.fillText('Цвет на схеме = ответственный.',lx,H-60);
+ return c}
+async function pngZones(noImg){const c=await zonesCanvas(noImg);
  try{c.toBlob(async b=>{if(!b){toast('Не удалось собрать картинку');return}if(!S.dl){toast('Сохранение файлов здесь недоступно');return}
   try{await S.dl.save({filename:'Зоны ответственности '+dstr(new Date())+'.png',data:b});toast('Картинка сохранена')}catch(e){if(e&&e.code==='declined')return;toast('Не удалось сохранить файл')}},'image/png')}catch(e){if(!noImg)return pngZones(true);toast('Не удалось собрать картинку')}}
 
@@ -1117,13 +1114,13 @@ function pdfFrame(title,sub,draw){
  g.strokeStyle='#14181f';g.lineWidth=3;g.beginPath();g.moveTo(70,172);g.lineTo(W-70,172);g.stroke();
  g.fillStyle='#14181f';g.font=F(700,56);g.fillText(title,70,262);
  draw(g,W,H);return c}
-function toPdfBlob(c){const url=c.toDataURL('image/jpeg',0.92);const bin=atob(url.split(',')[1]);const jpg=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)jpg[i]=bin.charCodeAt(i);
+function toPdfBlob(c){const land=c.width>c.height,PW=land?842:595,PH=land?595:842;const url=c.toDataURL('image/jpeg',0.92);const bin=atob(url.split(',')[1]);const jpg=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)jpg[i]=bin.charCodeAt(i);
  const enc=new TextEncoder();const parts=[];let off=0;const offs=[];const push=u=>{parts.push(u);off+=u.length};const s=t=>push(enc.encode(t));
  s('%PDF-1.4\n');offs[1]=off;s('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
  offs[2]=off;s('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
- offs[3]=off;s('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+ offs[3]=off;s('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
  offs[4]=off;s('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+c.width+' /Height '+c.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');push(jpg);s('\nendstream\nendobj\n');
- const ct='q 595 0 0 842 0 0 cm /Im0 Do Q';offs[5]=off;s('5 0 obj\n<< /Length '+ct.length+' >>\nstream\n'+ct+'\nendstream\nendobj\n');
+ const ct='q '+PW+' 0 0 '+PH+' 0 0 cm /Im0 Do Q';offs[5]=off;s('5 0 obj\n<< /Length '+ct.length+' >>\nstream\n'+ct+'\nendstream\nendobj\n');
  const xo=off;let x='xref\n0 6\n0000000000 65535 f \n';for(let i=1;i<=5;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
  s(x+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xo+'\n%%EOF');return new Blob(parts,{type:'application/pdf'})}
 async function savePdf(c,name){

@@ -1,4 +1,4 @@
-const APP_VER='v41';
+const APP_VER='v42';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -574,6 +574,7 @@ function act(a,t){
    S.arm=null;const dd=D();dd.zones=(dd.zones||[]).filter(q=>q.id!==z.id);if(!S.demo)S.zones=dd.zones;delZoneDb(z.id);S.ui.zSel=null;S._keep=true;render();return}
   case 'pdfZones':pdfZones();return;
   case 'pngZones':pngZones();return;
+  case 'zRot':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const v=+d.d;let a=v===0?0:(((z.rot||0)+v)%360+360)%360;if(a)z.rot=a;else delete z.rot;saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return}
   case 'zShape':{const z=getZones().find(q=>q.id===S.ui.zSel);if(!z||!isZone(z))return;const bx=zBoxOf(zRects(z)),k=d.s;
    if(k==='r'||!ZSH[k]){z.pts=rectPts(bx);delete z.rs;delete z.shape}else{const r=zBuild(k,bx,ZSH[k].a,ZSH[k].b);z.shape={t:k,a:r.a,b:r.b};z.rs=r.rs;z.pts=rectPts(bx)}
    saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast(z.rs?'Тяни круглую точку внутри угла, чтобы менять толщину':'Снова прямоугольник');return}
@@ -804,7 +805,10 @@ function zSetPart(z,b){b=b.map(Math.round);
  if(z.rs){const base=ZBASE&&ZBASE.id===z.id?ZBASE:{id:z.id,rs0:z.rs.slice(),ob:zBoxOf(zRects(z))};const o=base.ob,w=o[2]-o[0]||1,h=o[3]-o[1]||1;
   z.rs=base.rs0.map((v,i)=>Math.round(i%2?b[1]+(v-o[1])/h*(b[3]-b[1]):b[0]+(v-o[0])/w*(b[2]-b[0])));z.pts=rectPts(zBoxOf(zRects(z)));return}
  z.pts=rectPts(b)}
-const zIn=(z,x,y)=>z.rs?zRects(z).some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]):inPoly(x,y,z.pts);
+const zCen=z=>{const b=zBoxOf(zRects(z));return[(b[0]+b[2])/2,(b[1]+b[3])/2]};
+function zRP(z,x,y,inv){const t=z.rot||0;if(!t)return[x,y];const c=zCen(z),a=(inv?-t:t)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),dx=x-c[0],dy=y-c[1];return[c[0]+dx*co-dy*si,c[1]+dx*si+dy*co]}
+const zIn=(z,x,y)=>{if(z.rot){const q=zRP(z,x,y,true);x=q[0];y=q[1]}return zIn0(z,x,y)};
+const zIn0=(z,x,y)=>z.rs?zRects(z).some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]):inPoly(x,y,z.pts);
 const zIsSel=z=>S.ui.zSel===z.id||(S.ui.zMulti||[]).indexOf(z.id)>=0;
 function zOutline(rects){const xs=[...new Set(rects.flatMap(r=>[r[0],r[2]]))].sort((a,b)=>a-b),ys=[...new Set(rects.flatMap(r=>[r[1],r[3]]))].sort((a,b)=>a-b);
  const cov=(i,j)=>i>=0&&j>=0&&i<xs.length-1&&j<ys.length-1&&rects.some(r=>xs[i]>=r[0]&&xs[i+1]<=r[2]&&ys[j]>=r[1]&&ys[j+1]<=r[3]);
@@ -817,8 +821,9 @@ function zOutline(rects){const xs=[...new Set(rects.flatMap(r=>[r[0],r[2]]))].so
   const m=pts.filter((q,i)=>{const a=pts[(i+pts.length-1)%pts.length],b=pts[(i+1)%pts.length];return!((a[0]===q[0]&&q[0]===b[0])||(a[1]===q[1]&&q[1]===b[1]))});
   if(m.length>=3)loops.push(m)}
  return loops}
-function zD(z){if(z.rs&&z.rs.length>=8)return zOutline(zRects(z)).map(l=>'M'+l.map(q=>q[0]+' '+q[1]).join('L')+'Z').join(' ');
- const q=z.pts;let o='M'+q[0]+' '+q[1];for(let i=2;i<q.length;i+=2)o+='L'+q[i]+' '+q[i+1];return o+'Z'}
+function zD(z){const rot=!!z.rot,f=(x,y)=>{if(!rot)return x+' '+y;const q=zRP(z,x,y);return Math.round(q[0]*10)/10+' '+Math.round(q[1]*10)/10};
+ if(z.rs&&z.rs.length>=8)return zOutline(zRects(z)).map(l=>'M'+l.map(q=>f(q[0],q[1])).join('L')+'Z').join(' ');
+ const q=z.pts;let o='M'+f(q[0],q[1]);for(let i=2;i<q.length;i+=2)o+='L'+f(q[i],q[i+1]);return o+'Z'}
 function zFixRect(z){if(z.kind!=='zone'||isRect(z.pts))return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<z.pts.length;i+=2){x0=Math.min(x0,z.pts[i]);x1=Math.max(x1,z.pts[i]);y0=Math.min(y0,z.pts[i+1]);y1=Math.max(y1,z.pts[i+1])}
  z.pts=rectPts([x0,y0,x1,y1]);if(!ZFIXED[z.id]){ZFIXED[z.id]=1;setTimeout(()=>{try{saveZone(z)}catch(_){}},400)}}
 const ZLEG={};
@@ -871,10 +876,12 @@ function zoneSvgInner(edit){
   h+='<g class="zg'+(own?'':' zstatic')+'" data-z="'+esc(z.id)+'"><path class="zp'+(isSel&&own?' sel':'')+(isZone(z)?' zarea':'')+'" data-zp="'+esc(z.id)+'" d="'+zD(z)+'" fill="'+st.fill+'" fill-opacity="'+st.fo+'" stroke="'+st.stroke+'" stroke-width="'+st.sw+'" stroke-linejoin="round"/>'+
    zLabel(z)+(isSel&&own?'<path class="zants" d="'+zD(z)+'" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="22 16" stroke-linejoin="round" pointer-events="none"/>':'')+'</g>'});
  if(edit&&sel&&isZone(sel)){const b=zEditBox(sel),col=ownable(sel)?empColor(zOwner(sel)):'#2f62e0',sv=$('#zsvg'),px=(sv&&sv.clientWidth)||900,u=vb.w/px,r=u*7,hr=Math.max(u*9,Math.min(u*22,Math.min(b[2]-b[0],b[3]-b[1])/3)),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
-  const pill=(dir,x,y,w,hh)=>'<rect class="zedge" x="'+(x-w/2)+'" y="'+(y-hh/2)+'" width="'+w+'" height="'+hh+'" rx="'+hh/2+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/3+'"/><circle data-e="'+dir+'" cx="'+x+'" cy="'+y+'" r="'+hr+'" fill="transparent"/>';
-  const dot=(dir,x,y)=>'<circle class="zvt" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="'+col+'" stroke-width="'+r/3+'"/><circle data-e="'+dir+'" cx="'+x+'" cy="'+y+'" r="'+hr+'" fill="transparent"/>';
+  const W=(x,y)=>zRP(sel,x,y),th=sel.rot||0;
+  const pill=(dir,x,y,w,hh)=>{const q=W(x,y);return '<rect class="zedge" x="'+(q[0]-w/2)+'" y="'+(q[1]-hh/2)+'" width="'+w+'" height="'+hh+'" rx="'+hh/2+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/3+'" transform="rotate('+th+' '+q[0]+' '+q[1]+')"/><circle data-e="'+dir+'" cx="'+q[0]+'" cy="'+q[1]+'" r="'+hr+'" fill="transparent"/>'};
+  const dot=(dir,x,y)=>{const q=W(x,y);return '<circle class="zvt" cx="'+q[0]+'" cy="'+q[1]+'" r="'+r+'" fill="#fff" stroke="'+col+'" stroke-width="'+r/3+'"/><circle data-e="'+dir+'" cx="'+q[0]+'" cy="'+q[1]+'" r="'+hr+'" fill="transparent"/>'};
   h+=pill('n',cx,b[1],r*4,r*1.5)+pill('s',cx,b[3],r*4,r*1.5)+pill('w',b[0],cy,r*1.5,r*4)+pill('e',b[2],cy,r*1.5,r*4)+dot('nw',b[0],b[1])+dot('ne',b[2],b[1])+dot('sw',b[0],b[3])+dot('se',b[2],b[3]);
-  if(sel.shape&&sel.rs){const nt=zNotch(sel);h+='<circle class="znotch" cx="'+nt[0]+'" cy="'+nt[1]+'" r="'+r*1.15+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/3+'"/><circle data-e="notch" cx="'+nt[0]+'" cy="'+nt[1]+'" r="'+hr+'" fill="transparent"/>'}}
+  {const k0=W(cx,b[1]),k1=W(cx,b[1]-u*34),kr=u*9;h+='<line x1="'+k0[0]+'" y1="'+k0[1]+'" x2="'+k1[0]+'" y2="'+k1[1]+'" stroke="'+col+'" stroke-width="'+r/3+'"/><circle class="zrot" cx="'+k1[0]+'" cy="'+k1[1]+'" r="'+r*1.25+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/3+'"/><path d="M'+(k1[0]-r*.55)+' '+(k1[1]+r*.1)+'a'+r*.6+' '+r*.6+' 0 1 1 '+r*.3+' '+r*.6+'" fill="none" stroke="#fff" stroke-width="'+r/3.2+'" stroke-linecap="round"/><circle data-e="rot" cx="'+k1[0]+'" cy="'+k1[1]+'" r="'+Math.max(hr,kr)+'" fill="transparent"/>'}
+  if(sel.shape&&sel.rs){const nt=zNotch(sel),nq=W(nt[0],nt[1]);h+='<circle class="znotch" cx="'+nq[0]+'" cy="'+nq[1]+'" r="'+r*1.15+'" fill="'+col+'" stroke="#fff" stroke-width="'+r/3+'"/><circle data-e="notch" cx="'+nq[0]+'" cy="'+nq[1]+'" r="'+hr+'" fill="transparent"/>'}}
  return h}
 function zoneSvg(edit){const b=zvb();
  return '<svg id="zsvg" class="zplan'+(edit?' edit':'')+'" viewBox="'+b.x+' '+b.y+' '+b.w+' '+b.h+'" role="img" aria-label="Планограмма с зонами ответственности">'+zoneSvgInner(edit)+'</svg>'}
@@ -928,8 +935,9 @@ function zMarq(d){try{const svg=$('#zsvg');if(!svg||!svg.querySelector||!documen
  r.setAttribute('x',Math.min(d.x0,d.x1));r.setAttribute('y',Math.min(d.y0,d.y1));r.setAttribute('width',Math.abs(d.x1-d.x0));r.setAttribute('height',Math.abs(d.y1-d.y0))}catch(_){}}
 function zAssignMany(ids,empId){let n=0;ids.forEach(id=>{const z=getZones().find(q=>q.id===id);if(z&&ownable(z)){z.emp=empId;saveZone(z);n++}});S.ui.zMulti=[];zRefresh();zFull();const e=getEmps().find(x=>x.id===empId);toast((e?e.name:'')+' → '+n+' '+(n===1?'объект':'объектов'))}
 function zDelBtn(){return '<button class="btn ghost" data-act="zDelSel">Удалить зону</button>'}
+function rotUI(z){const a=Math.round(z.rot||0);return '<p class="muted" style="margin:10px 0 0;font-size:13px">Угол наклона: <b>'+a+'°</b></p><div class="row-gap" style="margin-top:8px"><button class="btn ghost" data-act="zRot" data-d="-15">⟲ −15°</button><button class="btn ghost" data-act="zRot" data-d="15">⟳ +15°</button><button class="btn ghost" data-act="zRot" data-d="90">90°</button><button class="btn ghost" data-act="zRot" data-d="0">Ровно</button></div><p class="muted" style="margin:6px 0 0;font-size:13px">Или тяни круглую ручку над верхней гранью (Shift: без шага).</p>'}
 function partsUI(z){const t=z.shape?z.shape.t:(z.rs?'x':'r'),B=(k,l)=>'<button class="btn '+(t===k?'':'ghost')+'" data-act="zShape" data-s="'+k+'">'+l+'</button>';
- return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма зоны:</p><div class="row-gap" style="margin-top:8px">'+B('r','▭ Прямоугольник')+B('g','Г')+B('l','L')+B('p','П')+B('t','Т')+'</div>'+(z.shape?'<p class="muted" style="margin:8px 0 0;font-size:13px">Круглая точка внутри угла меняет толщину. Рёбра рамки растягивают всю фигуру.</p>':'')}
+ return '<p class="muted" style="margin:10px 0 0;font-size:13px">Форма зоны:</p><div class="row-gap" style="margin-top:8px">'+B('r','▭ Прямоугольник')+B('g','Г')+B('l','L')+B('p','П')+B('t','Т')+'</div>'+(z.shape?'<p class="muted" style="margin:8px 0 0;font-size:13px">Точка внутри угла меняет толщину. Рёбра рамки растягивают всю фигуру.</p>':'')+rotUI(z)}
 function zRotate(){const zs=getZones();const owners=getEmps().filter(e=>zs.some(z=>zOwner(z)===e.id)).map(e=>e.id);if(owners.length<2){toast('Нужно хотя бы два сотрудника с объектами');return}
  zs.forEach(z=>{if(!isZone(z)&&!z.emp)return;const i=owners.indexOf(zOwner(z));if(i>=0){z.emp=owners[(i+1)%owners.length];saveZone(z)}});
  S.ui.zSel=null;zRefresh();zFull();zs.filter(z=>zArea(z)>9000).slice(0,8).forEach((z,i)=>setTimeout(()=>zFx(z.id,empColor(zOwner(z))),i*120));toast('Все сдвинулись на одну зону по кругу')}
@@ -1017,13 +1025,16 @@ document.addEventListener('pointermove',e=>{
  if(zd.mode==='move'){const dx=p.x-zd.sx,dy=p.y-zd.sy;if(!zd.moved&&Math.hypot(dx,dy)<8*zd.k)return;zd.moved=true;const o=zd.ob,w=o[2]-o[0],h=o[3]-o[1];
   const sx=()=>Math.round(o[0]+dx),sy=()=>Math.round(o[1]+dy);
   const nx=Math.max(0,Math.min(PLAN.w-w,sx())),ny=Math.max(0,Math.min(PLAN.h-h,sy()));zd.z.pts=zMap(zd.orig,o,[nx,ny,nx+w,ny+h]);if(zd.rs0){const ddx=nx-o[0],ddy=ny-o[1];zd.z.rs=zd.rs0.map((v,i)=>Math.round(v+(i%2?ddy:ddx)))}zFullRaf();return}
- if(zd.mode==='edge'&&zd.dir==='notch'){zd.moved=true;zNotchSet(zd.z,p.x,p.y);zFullRaf();return}
- if(zd.mode==='edge'){const o=zd.ob,d=zd.dir,min=zd.z.rs?120:40,dx=p.x-zd.p0.x,dy=p.y-zd.p0.y;let[x0,y0,x1,y1]=o;
+ if(zd.mode==='edge'&&zd.dir==='rot'){const c=zCen(zd.z);let a=Math.atan2(p.y-c[1],p.x-c[0])*180/Math.PI+90;if(!e.shiftKey)a=Math.round(a/5)*5;a=((Math.round(a)%360)+360)%360;if(a)zd.z.rot=a;else delete zd.z.rot;zd.moved=true;zFullRaf();return}
+ if(zd.mode==='edge'&&zd.dir==='notch'){zd.moved=true;const q=zRP(zd.z,p.x,p.y,true);zNotchSet(zd.z,q[0],q[1]);zFullRaf();return}
+ if(zd.mode==='edge'){const o=zd.ob,d=zd.dir,min=zd.z.rs?120:40,th=zd.z.rot||0,ca=Math.cos(th*Math.PI/180),sa=Math.sin(th*Math.PI/180),wx=p.x-zd.p0.x,wy=p.y-zd.p0.y,dx=wx*ca+wy*sa,dy=-wx*sa+wy*ca;let[x0,y0,x1,y1]=o;
   if(d.includes('n'))y0=Math.max(0,Math.min(o[1]+dy,y1-min));
   if(d.includes('s'))y1=Math.min(PLAN.h,Math.max(o[3]+dy,y0+min));
   if(d.includes('w'))x0=Math.max(0,Math.min(o[0]+dx,x1-min));
   if(d.includes('e'))x1=Math.min(PLAN.w,Math.max(o[2]+dx,x0+min));
-  const raw=[x0,y0,x1,y1].map(Math.round);zd.moved=true;zd.tgt=raw;zSetPart(zd.z,raw);zFullRaf()}});
+  const raw=[x0,y0,x1,y1].map(Math.round);zd.moved=true;zd.tgt=raw;zSetPart(zd.z,raw);
+  if(th){const c0=[(o[0]+o[2])/2,(o[1]+o[3])/2],c1=[(raw[0]+raw[2])/2,(raw[1]+raw[3])/2],ex=c1[0]-c0[0],ey=c1[1]-c0[1],tx=Math.round(c0[0]+ex*ca-ey*sa-c1[0]),ty=Math.round(c0[1]+ex*sa+ey*ca-c1[1]);zd.z.pts=zd.z.pts.map((v,i)=>v+(i%2?ty:tx));if(zd.z.rs)zd.z.rs=zd.z.rs.map((v,i)=>v+(i%2?ty:tx))}
+  zFullRaf()}});
 function zClearTok(){try{zClearTok2()}catch(_){}}
 function zClearTok2(){document.querySelectorAll&&document.querySelectorAll('.zghost').forEach(n=>n.remove());document.querySelectorAll&&document.querySelectorAll('.ztok.lift').forEach(n=>n.classList.remove('lift'));const sv=$('#zsvg');sv&&sv.querySelectorAll('.zp.hot,.zguide').forEach(n=>{n.classList.remove('hot');if(n.classList.contains('zguide'))n.remove()})}
 window.addEventListener&&window.addEventListener('blur',()=>{zClearTok();zd=null});

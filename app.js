@@ -1,4 +1,4 @@
-const APP_VER='v49';
+const APP_VER='v50';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -63,7 +63,6 @@ const DEF_KPIS=[
  {id:'kyivstar',name:'Київстар',group:'Телеком',kind:'sum'},
  {id:'tovary',name:'Товаров в чеке',group:'Чек',kind:'ratio'},
  {id:'servpct',name:'Сервисы, %',group:'Сервисы',kind:'pct'},
- {id:'servqty',name:'Сервисы, шт',group:'Сервисы',kind:'sum'},
  {id:'servuah',name:'Сервисы, грн',group:'Сервисы',kind:'sum',unit:'грн'},
  {id:'arx',name:'Страховка Арх',group:'Страхование',kind:'sum'},
  {id:'vuso',name:'Страховка ВУСО',group:'Страхование',kind:'sum'}];
@@ -231,8 +230,9 @@ function startAuth(){
   if(u){S.user=u;S.unlocked=true;S.lerr='';if(!started){started=true;initDb(makeDb())}render()}
   else{if(started){location.reload();return}S.user=null;S.unlocked=false;render()}})}
 
-function ensureSvc(){if(S.demo||!live()||(S.cfg&&S.cfg.svcSeeded)||!S.kpis.length)return;
- [{id:'servqty',name:'Сервисы, шт',group:'Сервисы',kind:'sum'},{id:'servuah',name:'Сервисы, грн',group:'Сервисы',kind:'sum',unit:'грн'}].forEach(k=>{if(!S.kpis.some(x=>x.id===k.id)){k.order=S.kpis.length;S.kpis.push(k);saveKpi(k)}});saveCfg({svcSeeded:true})}
+function ensureSvc(){if(S.demo||!live()||(S.cfg&&S.cfg.svcSeeded2)||!S.kpis.length)return;
+ const q=S.kpis.find(x=>x.id==='servqty');if(q){S.kpis=S.kpis.filter(x=>x.id!=='servqty');delKpiDb(q.id)}
+ if(!S.kpis.some(x=>x.id==='servuah')){const k={id:'servuah',name:'Сервисы, грн',group:'Сервисы',kind:'sum',unit:'грн',order:S.kpis.length};S.kpis.push(k);saveKpi(k)}saveCfg({svcSeeded2:true})}
 function ensurePct(){if(S.demo||!live()||(S.cfg&&S.cfg.pctSeeded)||!S.kpis.length)return;if(!S.kpis.some(k=>k.id==='servpct')){const k={id:'servpct',name:'Сервисы, %',group:'Сервисы',kind:'pct',order:S.kpis.length};S.kpis.push(k);saveKpi(k)}saveCfg({pctSeeded:true})}
 let seeded=false;
 function seedIfEmpty(){if(seeded||S.demo||!live())return;seeded=true;
@@ -269,7 +269,7 @@ function buildDemo(){
  let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  const emps=['А','Б','В','Г'].map((n,i)=>({id:'de'+i,name:'Сотрудник '+n,order:i,active:true}));
  const kpis=DEF_KPIS.map((k,i)=>Object.assign({order:i},k));
- const MP={nastroyki:30,mnp:12,nkp:20,lifecell:25,kyivstar:25,tovary:2.4,servpct:55,servqty:40,servuah:15000,arx:8,vuso:6};
+ const MP={nastroyki:30,mnp:12,nkp:20,lifecell:25,kyivstar:25,tovary:2.4,servpct:55,servuah:15000,arx:8,vuso:6};
  const fac=[1.15,0.95,0.75,0.5];
  const plans={};const cur=ymOf(new Date());
  [addMonth(cur,-2),addMonth(cur,-1),cur].forEach(ym=>{const p={store:{},emp:{}};
@@ -400,10 +400,10 @@ function viewPeople(){
  const head='<div class="stg stgh" style="grid-template-columns:'+cols+';min-width:'+mw+'px"><span>Сотрудник</span>'+tk.map(k=>'<span class="n h">'+sh(k.name)+'</span>').join('')+'<span class="n">Всего</span></div>';
  const body=rows.map((r,i)=>'<button class="stg stgr" data-act="emp" data-id="'+r.e.id+'" style="grid-template-columns:'+cols+';min-width:'+mw+'px"><span class="nm">'+avatar(r.e,28)+'<span>'+esc(r.e.name)+'</span></span>'+r.v.map(x=>'<span class="n'+(x?'':' z')+'">'+fmt(x)+'</span>').join('')+'<b class="n">'+fmt(r.t)+'</b><i class="stb" style="width:'+(r.t/mx*100).toFixed(1)+'%"></i></button>').join('');
  const foot='<div class="stg stgf" style="grid-template-columns:'+cols+';min-width:'+mw+'px"><span>Магазин</span>'+tot.map(x=>'<span class="n">'+fmt(x)+'</span>').join('')+'<b class="n">'+fmt(all)+'</b></div>';
- const sk=['servpct','servqty','servuah'].map(id=>kp.find(k=>k.id===id)).filter(Boolean);let svc='';
+ const sk=['servpct','servuah'].map(id=>kp.find(k=>k.id===id)).filter(Boolean);let svc='';
  if(sk.length){const scols='minmax(58px,1.4fr) '+sk.map(()=>'minmax(52px,1fr)').join(' ');
   const sv=em.map(e=>({e,v:sk.map(k=>calc(k,e.id,'month',ym,'').fact)})).sort((a,b)=>(b.v[sk.length-1]||0)-(a.v[sk.length-1]||0));
-  const lab=k=>k.kind==='pct'?'Доля':k.unit?'Сумма, ₴':'Кол-во';const fv=(k,x)=>k.kind==='pct'?fmt(x)+'%':fmt(x);
+  const lab=k=>k.kind==='pct'?'Доля от вала':'Сумма, ₴';const fv=(k,x)=>k.kind==='pct'?fmt(x)+'%':fmt(x);
   const sTot=sk.map(k=>calc(k,null,'month',ym,'').fact);
   svc='<div class="card"><h3>Сервисы за месяц</h3><div class="stwrap"><div class="stg stgh" style="grid-template-columns:'+scols+'"><span>Сотрудник</span>'+sk.map(k=>'<span class="n h">'+lab(k)+'</span>').join('')+'</div>'+
    sv.map(r=>'<button class="stg stgr" data-act="emp" data-id="'+r.e.id+'" style="grid-template-columns:'+scols+'"><span class="nm"><span>'+esc(r.e.name)+'</span></span>'+r.v.map((x,i)=>'<span class="n'+(x?'':' z')+'">'+fv(sk[i],x)+'</span>').join('')+'</button>').join('')+

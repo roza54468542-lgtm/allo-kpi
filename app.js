@@ -1,4 +1,4 @@
-const APP_VER='v42';
+const APP_VER='v43';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -69,7 +69,7 @@ const NOW0=new Date();
 const S={db:null,dl:null,err:null,loaded:{cfg:false,emps:false,kpis:false,plans:false,entries:false},
  cfg:{},reports:{},rep:null,zones:[],emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
  unlocked:false,buf:'',lstep:'enter',first:'',lerr:'',remember:true,arm:null,dirty:false,user:null,authReady:false,authBusy:false,
- ui:{zEdit:false,zSel:null,tab:'home',mode:'month',ym:ymOf(NOW0),date:dstr(NOW0),emp:null,eEmp:null,chip:null,set:'staff',planYm:ymOf(NOW0),planScope:'store',pinMsg:''},
+ ui:{zEdit:false,zSel:null,tab:'home',mode:'month',ym:ymOf(NOW0),date:dstr(NOW0),emp:null,eEmp:null,chip:null,set:null,planYm:ymOf(NOW0),planScope:'store',pinMsg:''},
  skin:ls.get('akpi-skin')||'auto'};
 applySkin(S.skin);
 const D=()=>S.demo?S.demoData:S;
@@ -290,6 +290,7 @@ const ICON={
  enter:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c3 .2 5 2.2 5 5.8"/>',
  zones:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
+ kpi:'<path d="M5 20V11M12 20V4M19 20v-6"/>',plan:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/>',look:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 0 1 0 17z"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
  set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
 const svgI=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[n]+'</svg>';
 function avatar(e,size){const s=size||40;const st='width:'+s+'px;height:'+s+'px;font-size:'+Math.round(s*0.36)+'px';
@@ -325,7 +326,7 @@ function viewHome(){
  h+='<div class="card hero">'+donut(overall,ost)+'<div><h2>Магазин, '+(mode==='day'?'за день':'за месяц')+'</h2><p class="muted">'+periodTxt+'</p>'+
   '<p>'+pill(ost)+(mode==='month'&&fo!=null?' <span class="muted">прогноз к концу месяца '+pc(fo)+'</span>':'')+'</p></div></div>';
  if(!withPlan.length)h+='<div class="note">Планы на этот период не заданы, поэтому проценты и цвета не считаются. '+goSet('plans','Задать планы')+'</div>';
- else if(!anyData)h+='<div class="note">Данных за период пока нет. Внеси продажи на вкладке «Ввод».</div>';
+ else if(!anyData)h+='<div class="note">Данных за период пока нет. Внеси продажи кнопкой «+» или в Настройки → Ввод данных.</div>';
  // kpi cards by group
  const groups=[];cs.forEach(x=>{const g=x.k.group||'Показатели';let o=groups.find(y=>y.g===g);if(!o){o={g,items:[]};groups.push(o)}o.items.push(x)});
  groups.forEach(gr=>{h+='<div class="gh">'+esc(gr.g)+'</div><div class="grid">'+gr.items.map(x=>kpiCard(x.k,x.c,mode)).join('')+'</div>'});
@@ -339,9 +340,36 @@ function viewHome(){
  h+='<div class="card"><h3>По показателю</h3><div class="chips" role="group" aria-label="Показатель">'+kp.map(k=>'<button class="chip'+(k.id===kid?' on':'')+'" data-act="chip" data-v="'+k.id+'">'+esc(k.name)+'</button>').join('')+'</div><div style="margin-top:8px">'+
   rows.map(r=>'<div class="brow"><span>'+esc(r.e.name)+'</span><div class="bar mk s-'+r.c.st+'" style="--c:var(--'+(r.c.st==='none'?'accent':r.c.st)+')"><i style="width:'+Math.min(100,r.c.fact/mx*100).toFixed(1)+'%"></i>'+(r.c.plan>0?'<u style="left:'+Math.min(100,r.c.plan/mx*100).toFixed(1)+'%" title="План"></u>':'')+'</div><span class="v">'+fmt(r.c.fact)+'</span></div>').join('')+
   '</div><small class="muted">Чёрная черта: план сотрудника.</small></div>';
+ h+=trendCard(kk,em,ym);
  // pdf
  if(mode==='month')h+='<div class="row-gap"><button class="btn ghost" data-act="pdfStore"'+(S.dl?'':' disabled')+'>Скачать PDF по магазину</button>'+(S.dl?'':'<small>Сохранение файлов здесь недоступно.</small>')+'</div>';
  return h}
+function trendCard(kk,em,ym){
+ const ratio=isR(kk),last=dim(ym),now=new Date(),cur=ymOf(now),to=ym===cur?now.getDate():(ym<cur?last:0);
+ const tm=S.ui.tmode==='emp'?'emp':'store';
+ const mk=(eid)=>{const pts=[];for(let d=1;d<=to;d++){const ds=ym+'-'+pad(d);const r=ratio?factOf(kk,eid,ds,ds):factOf(kk,eid,ym+'-01',ds);if(ratio){if(r.has)pts.push([d,r.f])}else pts.push([d,r.f])}return pts};
+ const series=tm==='emp'?em.map(e=>({n:e.name,c:empColor(e.id),p:mk(e.id)})):[{n:'Магазин',c:'var(--accent)',p:mk(null)}];
+ let plan=null;if(tm==='emp'){const ps=em.map(e=>getPlan(ym,e.id,kk)).filter(Boolean);if(ps.length)plan=ps.reduce((a,q)=>a+q.m,0)/ps.length}else{const P=getPlan(ym,null,kk);plan=P?P.m:null}
+ let tgt=[];if(plan>0){if(ratio)tgt=[[1,plan],[last,plan]];else tgt=[[1,plan/last],[last,plan]]}
+ let fc=null;const sp=series[0].p;if(!ratio&&tm==='store'&&to>0&&to<last&&sp.length){const v=sp[sp.length-1][1];fc=[[to,v],[last,v/to*last]]}
+ const all=[].concat(...series.map(x=>x.p),tgt,fc||[]);
+ let h='<div class="card"><h3>Динамика месяца</h3><div class="seg" role="group" aria-label="Что показывать"><button class="chip'+(tm==='store'?' on':'')+'" data-act="tmode" data-v="store">Магазин</button><button class="chip'+(tm==='emp'?' on':'')+'" data-act="tmode" data-v="emp">Сотрудники</button></div>';
+ if(!all.length||to<1)return h+'<p class="muted" style="margin:10px 0 0">Данных за этот месяц пока нет.</p></div>';
+ const W=640,H=260,L=56,R=14,T=14,B=32;let ymax=Math.max(0.0001,...all.map(q=>q[1]))*1.1,ymin=0;
+ if(ratio){const mn=Math.min(...all.map(q=>q[1]));ymin=Math.max(0,mn-(ymax-mn)*0.25);if(ymax-ymin<0.0001)ymax=ymin+1}
+ const X=d=>L+(d-1)/Math.max(1,last-1)*(W-L-R),Y=v=>T+(1-(v-ymin)/(ymax-ymin))*(H-T-B);
+ const path=a=>a.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('');
+ let g='';for(let i=0;i<=4;i++){const v=ymin+(ymax-ymin)*i/4,y=Y(v);g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" font-size="15" fill="var(--muted)">'+fmt(v)+'</text>'}
+ const step=last>28?5:(last>20?3:2);for(let d=1;d<=last;d+=1){if(d===1||d%step===0||d===last)g+='<text x="'+X(d).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" font-size="15" fill="var(--muted)">'+d+'</text>'}
+ if(ym===cur)g+='<line x1="'+X(to).toFixed(1)+'" x2="'+X(to).toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--line)" stroke-dasharray="2 3"/>';
+ if(tgt.length)g+='<path d="'+path(tgt)+'" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5"><title>'+(ratio?'Цель':'План: темп')+'</title></path>';
+ if(fc)g+='<path d="'+path(fc)+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"><title>Прогноз на конец месяца: '+fmt(fc[1][1])+'</title></path>';
+ series.forEach(x=>{if(!x.p.length)return;g+='<path d="'+path(x.p)+'" fill="none" stroke="'+x.c+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+  x.p.forEach(q=>{g+='<circle cx="'+X(q[0]).toFixed(1)+'" cy="'+Y(q[1]).toFixed(1)+'" r="'+(x.p.length>16?2:3)+'" fill="'+x.c+'"><title>'+esc(x.n)+', '+q[0]+'-е: '+fmt(q[1])+'</title></circle>'})});
+ h+='<svg class="trend" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Динамика показателя '+esc(kk.name)+' по дням" style="width:100%;height:auto;margin-top:8px">'+g+'</svg>';
+ const leg=[];if(tm==='emp')series.forEach(x=>leg.push('<span><i style="background:'+x.c+'"></i>'+esc(x.n)+'</span>'));
+ else{leg.push('<span><i style="background:var(--accent)"></i>'+(ratio?'По дням':'Накопительно')+'</span>');if(tgt.length)leg.push('<span><i class="dash"></i>'+(ratio?'Цель':(tm==='emp'?'Средний план':'Темп по плану'))+'</span>');if(fc)leg.push('<span><i class="dot"></i>Прогноз</span>')}
+ return h+'<div class="tleg">'+leg.join('')+'</div></div>'}
 function kpiCard(k,c,mode){
  const ratio=isR(k);
  let ex='';
@@ -418,11 +446,14 @@ function enterRow(k,eid,date,ym){
  return '<div class="erow"><div class="en"><b>'+esc(k.name)+'</b><small>'+(c.plan>0?'план дня '+fmt(c.plan)+' · ':'')+'за месяц '+fmt(m.fact)+(m.plan>0?' из '+fmt(m.plan):'')+'</small></div>'+
   '<div class="stp"><button class="ib" data-act="step" data-k="'+k.id+'" data-d="-1" aria-label="Минус">−</button><input inputmode="numeric" data-ch="ent" data-k="'+k.id+'" value="'+v+'" aria-label="'+esc(k.name)+'"><button class="ib" data-act="step" data-k="'+k.id+'" data-d="1" aria-label="Плюс">+</button></div></div>'}
 
-const SUBS=[['staff','Сотрудники'],['kpis','Показатели'],['plans','Планы'],['look','Оформление'],['access','Доступ']];
+const SETS=[['entry','Ввод данных','Продажи за день и загрузка отчёта','enter'],['staff','Сотрудники','Состав, фото, архив','people'],['kpis','Показатели','Названия, группы, тип','kpi'],['plans','Планы','На месяц и на день','plan'],['look','Оформление','Тема и внешний вид','look'],['access','Доступ','Аккаунт и выход','lock']];
 function viewSettings(){
- let h='<div class="subs chips" role="tablist">'+SUBS.map(s=>'<button class="chip'+(S.ui.set===s[0]?' on':'')+'" data-act="goset" data-v="'+s[0]+'">'+s[1]+'</button>').join('')+'</div>';
- if(S.demo)h+='<div class="note">Это пример. Изменения здесь не попадают в твою базу. <button class="btn ghost" data-act="demo" data-v="0">Выйти из примера</button></div>';
- return h+({staff:secStaff,kpis:secKpis,plans:secPlans,look:secLook,access:secAccess}[S.ui.set]||secStaff)()+'<p class="muted" style="text-align:center;font-size:11px;opacity:.6;margin:18px 0 4px">версия '+APP_VER+'</p>'}
+ const wide=!!(window.matchMedia&&window.matchMedia('(min-width:900px)').matches);
+ let cur=S.ui.set;if(!SETS.find(x=>x[0]===cur))cur=wide?'entry':null;
+ const menu='<nav class="setmenu" aria-label="Настройки">'+SETS.map(x=>'<button class="setrow'+(cur===x[0]?' on':'')+'" data-act="goset" data-v="'+x[0]+'"><span class="mi">'+svgI(x[3])+'</span><span class="mt"><b>'+x[1]+'</b><small>'+x[2]+'</small></span><span class="chev" aria-hidden="true">›</span></button>').join('')+'<p class="muted setver">Показатели · версия '+APP_VER+'</p></nav>';
+ let main='';
+ if(cur){const T=SETS.find(x=>x[0]===cur);main='<section class="setmain"><button class="setback" data-act="goset" data-v="">‹ Настройки</button><h2 class="seth">'+T[1]+'</h2>'+({entry:viewEnter,staff:secStaff,kpis:secKpis,plans:secPlans,look:secLook,access:secAccess}[cur])()+'</section>'}
+ return (S.demo?'<div class="note">Это пример. Изменения здесь не попадают в твою базу. <button class="btn ghost" data-act="demo" data-v="0">Выйти из примера</button></div>':'')+'<div class="setgrid'+(cur?' open':'')+'">'+menu+main+'</div>'}
 function secStaff(){
  const all=D().emps.slice().sort((a,b)=>(a.order||0)-(b.order||0));const act=all.filter(e=>e.active!==false),arch=all.filter(e=>e.active===false);
  let h='<div class="card"><h3>Сотрудники</h3>'+(act.length?'':'<p class="muted">Пока никого. Добавь первого ниже.</p>')+
@@ -493,12 +524,12 @@ function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
  return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти">⏻</button></div></header>'+
-  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('enter','Ввод')+tab('people','Люди')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
+  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('people','Люди')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
 function render(){
  const app=$('#app');if(!app)return;
  let html;
  if(!S.unlocked&&!S.demo)html=viewLock();
- else{const t=S.ui.tab;html=shell(t==='home'?viewHome():t==='enter'?viewEnter():t==='people'?viewPeople():t==='zones'?viewZones():t==='contest'?viewContest():viewSettings())}
+ else{const t=S.ui.tab;html=shell(t==='home'?viewHome():t==='people'?viewPeople():t==='zones'?viewZones():t==='contest'?viewContest():viewSettings())}
  const y=window.scrollY;app.innerHTML=html;if(S._keep){window.scrollTo(0,y)}S._keep=false;S.dirty=false}
 function rr(){const a=document.activeElement;if(a&&a.matches&&a.matches('#app input,#app select')){S.dirty=true;return}S._keep=true;render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(S.dirty&&!(a&&a.matches&&a.matches('input,select'))){S._keep=true;render()}},60));
@@ -511,17 +542,18 @@ function act(a,t){
   case 'signin':doAuth('in');return;
   case 'signup':doAuth('up');return;
   case 'reset':resetPass();return;
-  case 'tab':S.ui.tab=d.v;if(d.v==='people')S.ui.emp=null;render();window.scrollTo(0,0);return;
+  case 'tab':if(d.v==='enter'){S.ui.tab='set';S.ui.set='entry'}else{S.ui.tab=d.v;if(d.v==='set')S.ui.set=null}if(d.v==='people')S.ui.emp=null;render();window.scrollTo(0,0);return;
   case 'mode':S.ui.mode=d.v;render();return;
   case 'ym':S.ui.ym=addMonth(S.ui.ym,+d.d);render();return;
   case 'day':S.ui.date=addDay(S.ui.date,+d.d);S.ui.ym=S.ui.date.slice(0,7);render();return;
+  case 'tmode':S.ui.tmode=d.v;S._keep=true;render();return;
   case 'chip':S.ui.chip=d.v;S._keep=true;render();return;
   case 'emp':S.ui.tab='people';S.ui.emp=d.id;render();window.scrollTo(0,0);return;
   case 'back':S.ui.emp=null;render();return;
   case 'eEmp':S.ui.eEmp=d.id;render();return;
   case 'step':{const eid=S.ui.eEmp&&getEmps().find(x=>x.id===S.ui.eEmp)?S.ui.eEmp:getEmps()[0].id;
    const v=Math.max(0,entryVal(S.ui.date,eid,d.k)+(+d.d));setEntry(S.ui.date,eid,d.k,v);S._keep=true;render();return}
-  case 'goset':S.ui.tab='set';S.ui.set=d.v;render();window.scrollTo(0,0);return;
+  case 'goset':S.ui.tab='set';S.ui.set=d.v||null;render();window.scrollTo(0,0);return;
   case 'skin':S.skin=d.v;ls.set('akpi-skin',d.v);applySkin(d.v);S._keep=true;render();return;
   case 'demo':if(d.v==='1'){S.demoData=buildDemo();S.demo=true;S.ui.tab='home'}else{S.demo=false;S.demoData=null}render();window.scrollTo(0,0);return;
   case 'lock':if(S.demo){S.demo=false;S.demoData=null;render();return}firebase.auth().signOut();return;
@@ -608,7 +640,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
 document.addEventListener('change',e=>{const t=e.target.closest('[data-ch]');if(t)ch(t.dataset.ch,t)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-ch]')){e.target.blur();return}
  const tg=e.target;if(e.ctrlKey||e.metaKey||e.altKey)return;if(tg&&tg.matches&&tg.matches('input,textarea,select,[contenteditable]'))return;
- if(!S.user&&!S.demo)return;const k=e.key,tabs=['home','enter','people','zones','contest','set'];
+ if(!S.user&&!S.demo)return;const k=e.key,tabs=['home','people','zones','contest','set'];
  if(k>='1'&&k<='6'){S.ui.tab=tabs[+k-1];if(S.ui.tab==='people')S.ui.emp=null;render();window.scrollTo(0,0);return}
  if(S.ui.tab!=='zones')return;
  if(k==='Escape'){if((S.ui.zMulti||[]).length){S.ui.zMulti=[]}else if(S.ui.zPaint){S.ui.zPaint=null}else if(S.ui.zSel){S.ui.zSel=null}else if(S.ui.zEdit){S.ui.zEdit=false}else return;render();return}
@@ -689,7 +721,7 @@ async function loadReportFile(f){
   const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');const au=auto(hl);let k;if(!fixed&&(au||/нкп|^м[іи]гр/.test(hl)))k=au;else{k=saved[hKey(h)];if(!kp.find(x=>x.id===k))k=au}if(k==='__skip')k='';return kp.find(x=>x.id===k)?k:''});
   const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
   S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap,cum:!(S.cfg&&S.cfg.repCum===false)});
-  S.ui.tab='enter';render();window.scrollTo(0,0)}
+  S.ui.tab='set';S.ui.set='entry';render();window.scrollTo(0,0)}
  catch(e){toast(e&&e.message?e.message:'Не получилось прочитать файл')}}
 function viewImport(){
  const R=S.rep,em=getEmps(),kp=getKpis().filter(k=>k.kind!=='ratio');

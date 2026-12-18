@@ -1,4 +1,4 @@
-const APP_VER='v44';
+const APP_VER='v45';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -387,8 +387,14 @@ function viewPeople(){
  const em=getEmps(),kp=getKpis();
  if(!em.length||!kp.length)return '<div class="card"><h3>Сотрудники</h3>'+emptyState('Здесь появятся карточки сотрудников.',goSet('staff','Добавить сотрудников'))+'</div>';
  if(S.ui.emp){const e=em.find(x=>x.id===S.ui.emp);if(e)return viewEmp(e);S.ui.emp=null}
- const R=rank('month',S.ui.ym,S.ui.date);
- return '<div class="card pbar"><h3>Сотрудники</h3>'+monthNav()+'</div><div class="card"><div class="rk">'+R.map((r,i)=>rankRow(r,i+1,'month')).join('')+'</div></div>'}
+ const ym=S.ui.ym;let tk=kp.filter(k=>/телеком/i.test(k.group||'')&&!isR(k));if(!tk.length)tk=kp.filter(k=>!isR(k));
+ const rows=em.map(e=>{const v=tk.map(k=>calc(k,e.id,'month',ym,'').fact);return{e,v,t:v.reduce((a,x)=>a+x,0)}}).sort((a,b)=>b.t-a.t);
+ const tot=tk.map((k,i)=>rows.reduce((a,r)=>a+r.v[i],0)),all=tot.reduce((a,x)=>a+x,0),mx=Math.max(1,...rows.map(r=>r.t));
+ const cols='minmax(96px,1.6fr) '+tk.map(()=>'minmax(40px,1fr)').join(' ')+' minmax(48px,1fr)';
+ const head='<div class="stg stgh" style="grid-template-columns:'+cols+'"><span>Сотрудник</span>'+tk.map(k=>'<span class="n">'+esc(k.name)+'</span>').join('')+'<span class="n">Всего</span></div>';
+ const body=rows.map((r,i)=>'<button class="stg stgr" data-act="emp" data-id="'+r.e.id+'" style="grid-template-columns:'+cols+'"><span class="nm">'+avatar(r.e,28)+'<span>'+esc(r.e.name)+'</span></span>'+r.v.map(x=>'<span class="n'+(x?'':' z')+'">'+fmt(x)+'</span>').join('')+'<b class="n">'+fmt(r.t)+'</b><i class="stb" style="width:'+(r.t/mx*100).toFixed(1)+'%"></i></button>').join('');
+ const foot='<div class="stg stgf" style="grid-template-columns:'+cols+'"><span>Магазин</span>'+tot.map(x=>'<span class="n">'+fmt(x)+'</span>').join('')+'<b class="n">'+fmt(all)+'</b></div>';
+ return '<div class="card pbar"><h3>Статистика</h3>'+monthNav()+'</div><div class="card"><h3>Подключено за месяц</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Тарифы и телеком по сотрудникам. Нажми на строку, чтобы открыть карточку.</p><div class="stwrap">'+head+body+foot+'</div></div>'}
 function histSvg(e,ym){const kp=getKpis();const months=[];for(let i=5;i>=0;i--)months.push(addMonth(ym,-i));
  const cur=ymOf(new Date());
  const vals=months.map(m=>{const cs=kp.map(k=>calc(k,e.id,'month',m,''));const arr=cs.filter(c=>c.pct!=null).map(c=>m===cur?(c.fpct!=null?c.fpct:c.pct):c.pct);return arr.length?mean(arr):null});
@@ -524,7 +530,7 @@ function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
  return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти">⏻</button></div></header>'+
-  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('people','Люди')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
+  '<nav class="tabs" aria-label="Разделы">'+tab('home','Главная')+tab('people','Статистика')+tab('zones','Зал')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
 function render(){
  const app=$('#app');if(!app)return;
  let html;

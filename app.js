@@ -1,4 +1,4 @@
-const APP_VER='v43';
+const APP_VER='v44';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -721,7 +721,7 @@ async function loadReportFile(f){
   const colMap=pr.headers.map(h=>{const hl=String(h).toLowerCase().replace(/\s/g,'');const au=auto(hl);let k;if(!fixed&&(au||/нкп|^м[іи]гр/.test(hl)))k=au;else{k=saved[hKey(h)];if(!kp.find(x=>x.id===k))k=au}if(k==='__skip')k='';return kp.find(x=>x.id===k)?k:''});
   const empMap=pr.emps.map(e=>{const k=savedE[normName(e.name)];return getEmps().find(x=>x.id===k)?k:guessEmp(e.name)});
   S.rep=Object.assign(pr,{file:f.name,date:S.ui.date,colMap,empMap,cum:!(S.cfg&&S.cfg.repCum===false)});
-  S.ui.tab='set';S.ui.set='entry';render();window.scrollTo(0,0)}
+  S.ui.qa=false;S.ui.tab='set';S.ui.set='entry';render();window.scrollTo(0,0)}
  catch(e){toast(e&&e.message?e.message:'Не получилось прочитать файл')}}
 function viewImport(){
  const R=S.rep,em=getEmps(),kp=getKpis().filter(k=>k.kind!=='ratio');
@@ -1201,7 +1201,7 @@ async function pdfEmp(id){
 function qaState(){const em=getEmps();const eid=em.find(e=>e.id===S.ui.qaEmp)?S.ui.qaEmp:(em[0]&&em[0].id);return{em,eid,date:S.ui.qaDate||dstr(new Date()),kp:getKpis().filter(k=>!isR(k)),minus:!!S.ui.qaMinus}}
 function qaSheet(){if(!S.ui.qa)return '';const q=qaState();if(!q.eid)return '';const log=(S.ui.qaLog||[]).slice(-3).reverse();
  return '<div class="qa-back" data-act="qaClose"></div><div class="qa" role="dialog" aria-label="Быстро добавить"><div class="qa-h"><b>Быстро добавить</b><button class="ib" data-act="qaClose" aria-label="Закрыть">×</button></div>'+
-  '<div class="qa-row"><input type="date" data-ch="qaDate" value="'+esc(q.date)+'" aria-label="Дата"><button class="btn '+(q.minus?'danger':'ghost')+'" data-act="qaMode">'+(q.minus?'Режим: −1':'Режим: +1')+'</button></div>'+
+  (S.demo?'':'<label class="btn qa-file" style="display:flex;justify-content:center;margin:0 0 10px">📄 Добавить документ (отчёт)<input type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden data-ch="repFile"></label>')+'<div class="qa-row"><input type="date" data-ch="qaDate" value="'+esc(q.date)+'" aria-label="Дата"><button class="btn '+(q.minus?'danger':'ghost')+'" data-act="qaMode">'+(q.minus?'Режим: −1':'Режим: +1')+'</button></div>'+
   '<div class="qa-emps">'+q.em.map(e=>'<button class="chip'+(e.id===q.eid?' on':'')+'" data-act="qaEmp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')+'</div>'+
   '<div class="qa-grid">'+q.kp.map(k=>{const v=entryVal(q.date,q.eid,k.id);return '<button class="qk'+(q.minus?' minus':'')+'" data-act="qaAdd" data-k="'+esc(k.id)+'"><b>'+esc(k.name)+'</b><small>за день: '+fmt(v)+'</small></button>'}).join('')+'</div>'+
   (log.length?'<div class="qa-log">'+log.map(l=>'<span>'+esc(l.t)+'</span>').join('')+'<button class="btn ghost" data-act="qaUndo">Отменить последнее</button></div>':'<p class="muted" style="margin:10px 0 0;font-size:13px">Выбери сотрудника и нажми на показатель. Каждое нажатие добавляет одну штуку за выбранный день.</p>')+'</div>'}

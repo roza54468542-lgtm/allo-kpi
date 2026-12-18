@@ -1,4 +1,4 @@
-const APP_VER='v48';
+const APP_VER='v49';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -63,6 +63,8 @@ const DEF_KPIS=[
  {id:'kyivstar',name:'Київстар',group:'Телеком',kind:'sum'},
  {id:'tovary',name:'Товаров в чеке',group:'Чек',kind:'ratio'},
  {id:'servpct',name:'Сервисы, %',group:'Сервисы',kind:'pct'},
+ {id:'servqty',name:'Сервисы, шт',group:'Сервисы',kind:'sum'},
+ {id:'servuah',name:'Сервисы, грн',group:'Сервисы',kind:'sum',unit:'грн'},
  {id:'arx',name:'Страховка Арх',group:'Страхование',kind:'sum'},
  {id:'vuso',name:'Страховка ВУСО',group:'Страхование',kind:'sum'}];
 const NOW0=new Date();
@@ -229,6 +231,8 @@ function startAuth(){
   if(u){S.user=u;S.unlocked=true;S.lerr='';if(!started){started=true;initDb(makeDb())}render()}
   else{if(started){location.reload();return}S.user=null;S.unlocked=false;render()}})}
 
+function ensureSvc(){if(S.demo||!live()||(S.cfg&&S.cfg.svcSeeded)||!S.kpis.length)return;
+ [{id:'servqty',name:'Сервисы, шт',group:'Сервисы',kind:'sum'},{id:'servuah',name:'Сервисы, грн',group:'Сервисы',kind:'sum',unit:'грн'}].forEach(k=>{if(!S.kpis.some(x=>x.id===k.id)){k.order=S.kpis.length;S.kpis.push(k);saveKpi(k)}});saveCfg({svcSeeded:true})}
 function ensurePct(){if(S.demo||!live()||(S.cfg&&S.cfg.pctSeeded)||!S.kpis.length)return;if(!S.kpis.some(k=>k.id==='servpct')){const k={id:'servpct',name:'Сервисы, %',group:'Сервисы',kind:'pct',order:S.kpis.length};S.kpis.push(k);saveKpi(k)}saveCfg({pctSeeded:true})}
 let seeded=false;
 function seedIfEmpty(){if(seeded||S.demo||!live())return;seeded=true;
@@ -243,7 +247,7 @@ async function initDb(db){
  if(!db){S.err='nodb';render();return}
  const timer=setTimeout(()=>{if(!allLoaded()){S.err='slow';rr()}},10000);
  const fail=e=>{clearTimeout(timer);diag('db',e);S.err='dberr';rr()};
- const done=k=>{S.loaded[k]=true;if(allLoaded()){clearTimeout(timer);if(S.err==='slow')S.err=null;seedIfEmpty();ensurePct()}
+ const done=k=>{S.loaded[k]=true;if(allLoaded()){clearTimeout(timer);if(S.err==='slow')S.err=null;seedIfEmpty();ensurePct();ensureSvc()}
   if(!S.unlocked||k!=='cfg'||true)rr()};
  db.doc('app/config').onSnapshot(s=>{S.cfg=s.exists?Object.assign({},s.data()):{};done('cfg')},fail);
  db.collection('employees').onSnapshot(q=>{S.emps=q.docs.map(d=>Object.assign({id:d.id},d.data()));done('emps')},fail);
@@ -265,7 +269,7 @@ function buildDemo(){
  let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  const emps=['А','Б','В','Г'].map((n,i)=>({id:'de'+i,name:'Сотрудник '+n,order:i,active:true}));
  const kpis=DEF_KPIS.map((k,i)=>Object.assign({order:i},k));
- const MP={nastroyki:30,mnp:12,nkp:20,lifecell:25,kyivstar:25,tovary:2.4,servpct:55,arx:8,vuso:6};
+ const MP={nastroyki:30,mnp:12,nkp:20,lifecell:25,kyivstar:25,tovary:2.4,servpct:55,servqty:40,servuah:15000,arx:8,vuso:6};
  const fac=[1.15,0.95,0.75,0.5];
  const plans={};const cur=ymOf(new Date());
  [addMonth(cur,-2),addMonth(cur,-1),cur].forEach(ym=>{const p={store:{},emp:{}};
@@ -275,7 +279,7 @@ function buildDemo(){
  while(ds<=today){emps.forEach((e,i)=>{const v={};kpis.forEach(k=>{
    if(k.kind==='pct'){const checks=Math.round(4+rnd()*8);v[k.id]=Math.round(checks*(0.3+rnd()*0.45*fac[i]));v[k.id+'__b']=checks}
    else if(isR(k)){const checks=Math.round(3+rnd()*6);v[k.id]=Math.round(checks*(1.7+rnd()*1.1*fac[i]));v[k.id+'__b']=checks}
-   else{const mean0=MP[k.id]*0.9/30*fac[i]*(0.9+rnd()*0.35);v[k.id]=Math.max(0,Math.round(mean0*(0.2+rnd()*1.8)))}});
+   else{const mean0=MP[k.id]*0.9/30*fac[i]*(0.9+rnd()*0.35);v[k.id]=Math.max(0,Math.round(mean0*(0.2+rnd()*1.8)));if(k.unit)v[k.id]=Math.round(v[k.id]/10)*10}});
    entries[ds+'_'+e.id]={d:ds,e:e.id,month:ds.slice(0,7),v}});
   ds=addDay(ds,1)}
  const WHO={'Іван':'de0','Артем':'de1','Ілля':'de2','Ян':'de3'};const scene=PLAN_SCENE.map(ps=>({id:zid(ps.k),pk:ps.k,kind:'obj',t:ps.t,name:ps.name,pts:areaPts(ps.r),emp:'',fill:ps.fill}));
@@ -396,7 +400,15 @@ function viewPeople(){
  const head='<div class="stg stgh" style="grid-template-columns:'+cols+';min-width:'+mw+'px"><span>Сотрудник</span>'+tk.map(k=>'<span class="n h">'+sh(k.name)+'</span>').join('')+'<span class="n">Всего</span></div>';
  const body=rows.map((r,i)=>'<button class="stg stgr" data-act="emp" data-id="'+r.e.id+'" style="grid-template-columns:'+cols+';min-width:'+mw+'px"><span class="nm">'+avatar(r.e,28)+'<span>'+esc(r.e.name)+'</span></span>'+r.v.map(x=>'<span class="n'+(x?'':' z')+'">'+fmt(x)+'</span>').join('')+'<b class="n">'+fmt(r.t)+'</b><i class="stb" style="width:'+(r.t/mx*100).toFixed(1)+'%"></i></button>').join('');
  const foot='<div class="stg stgf" style="grid-template-columns:'+cols+';min-width:'+mw+'px"><span>Магазин</span>'+tot.map(x=>'<span class="n">'+fmt(x)+'</span>').join('')+'<b class="n">'+fmt(all)+'</b></div>';
- return '<div class="card pbar"><h3>Статистика</h3>'+monthNav()+'</div><div class="card"><h3>Подключено за месяц</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Тарифы и телеком по сотрудникам. Нажми на строку, чтобы открыть карточку.</p><div class="stwrap">'+head+body+foot+'</div></div>'}
+ const sk=['servpct','servqty','servuah'].map(id=>kp.find(k=>k.id===id)).filter(Boolean);let svc='';
+ if(sk.length){const scols='minmax(58px,1.4fr) '+sk.map(()=>'minmax(52px,1fr)').join(' ');
+  const sv=em.map(e=>({e,v:sk.map(k=>calc(k,e.id,'month',ym,'').fact)})).sort((a,b)=>(b.v[sk.length-1]||0)-(a.v[sk.length-1]||0));
+  const lab=k=>k.kind==='pct'?'Доля':k.unit?'Сумма, ₴':'Кол-во';const fv=(k,x)=>k.kind==='pct'?fmt(x)+'%':fmt(x);
+  const sTot=sk.map(k=>calc(k,null,'month',ym,'').fact);
+  svc='<div class="card"><h3>Сервисы за месяц</h3><div class="stwrap"><div class="stg stgh" style="grid-template-columns:'+scols+'"><span>Сотрудник</span>'+sk.map(k=>'<span class="n h">'+lab(k)+'</span>').join('')+'</div>'+
+   sv.map(r=>'<button class="stg stgr" data-act="emp" data-id="'+r.e.id+'" style="grid-template-columns:'+scols+'"><span class="nm"><span>'+esc(r.e.name)+'</span></span>'+r.v.map((x,i)=>'<span class="n'+(x?'':' z')+'">'+fv(sk[i],x)+'</span>').join('')+'</button>').join('')+
+   '<div class="stg stgf" style="grid-template-columns:'+scols+'"><span>Магазин</span>'+sTot.map((x,i)=>'<span class="n">'+fv(sk[i],x)+'</span>').join('')+'</div></div></div>'}
+ return '<div class="card pbar"><h3>Статистика</h3>'+monthNav()+'</div><div class="card"><h3>Подключено за месяц</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Тарифы и телеком по сотрудникам. Нажми на строку, чтобы открыть карточку.</p><div class="stwrap">'+head+body+foot+'</div></div>'+svc}
 function histSvg(e,ym){const kp=getKpis();const months=[];for(let i=5;i>=0;i--)months.push(addMonth(ym,-i));
  const cur=ymOf(new Date());
  const vals=months.map(m=>{const cs=kp.map(k=>calc(k,e.id,'month',m,''));const arr=cs.filter(c=>c.pct!=null).map(c=>m===cur?(c.fpct!=null?c.fpct:c.pct):c.pct);return arr.length?mean(arr):null});
@@ -607,6 +619,7 @@ function act(a,t){
   case 'qaEmp':S.ui.qaEmp=d.id;S._keep=true;render();return;
   case 'qaMode':S.ui.qaMinus=!S.ui.qaMinus;S._keep=true;render();return;
   case 'qaAdd':qaAdd(d.k);return;
+  case 'qaAmtOk':qaAmt();return;
   case 'qaUndo':qaUndo();return;
   case 'cEdit':S.ui.cEdit=!S.ui.cEdit;S._keep=true;render();return;
   case 'cAdd':{const ym=S.ui.ym,C=cGet(ym),ks=getKpis();if(!ks.length)return;C.cats.push({id:nid('c'),name:'Новая номинация',kpi:ks[0].id,n:1});cSave(ym,C);S._keep=true;render();return}
@@ -1218,9 +1231,13 @@ function qaSheet(){if(!S.ui.qa)return '';const q=qaState();if(!q.eid)return '';c
  return '<div class="qa-back" data-act="qaClose"></div><div class="qa" role="dialog" aria-label="Быстро добавить"><div class="qa-h"><b>Быстро добавить</b><button class="ib" data-act="qaClose" aria-label="Закрыть">×</button></div>'+
   (S.demo?'':'<label class="btn qa-file" style="display:flex;justify-content:center;margin:0 0 10px">📄 Добавить документ (отчёт)<input type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden data-ch="repFile"></label>')+'<div class="qa-row"><input type="date" data-ch="qaDate" value="'+esc(q.date)+'" aria-label="Дата"><button class="btn '+(q.minus?'danger':'ghost')+'" data-act="qaMode">'+(q.minus?'Режим: −1':'Режим: +1')+'</button></div>'+
   '<div class="qa-emps">'+q.em.map(e=>'<button class="chip'+(e.id===q.eid?' on':'')+'" data-act="qaEmp" data-id="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')+'</div>'+
-  '<div class="qa-grid">'+q.kp.map(k=>{const v=entryVal(q.date,q.eid,k.id);return '<button class="qk'+(q.minus?' minus':'')+'" data-act="qaAdd" data-k="'+esc(k.id)+'"><b>'+esc(k.name)+'</b><small>за день: '+fmt(v)+'</small></button>'}).join('')+'</div>'+
-  (log.length?'<div class="qa-log">'+log.map(l=>'<span>'+esc(l.t)+'</span>').join('')+'<button class="btn ghost" data-act="qaUndo">Отменить последнее</button></div>':'<p class="muted" style="margin:10px 0 0;font-size:13px">Выбери сотрудника и нажми на показатель. Каждое нажатие добавляет одну штуку за выбранный день.</p>')+'</div>'}
-function qaAdd(kid){const q=qaState();const k=getKpis().find(x=>x.id===kid);if(!k||!q.eid)return;const cur=entryVal(q.date,q.eid,kid),nv=Math.max(0,cur+(q.minus?-1:1));if(nv===cur)return;
+  '<div class="qa-grid">'+q.kp.map(k=>{const v=entryVal(q.date,q.eid,k.id);return '<button class="qk'+(q.minus?' minus':'')+(S.ui.qaAmt===k.id?' on':'')+'" data-act="qaAdd" data-k="'+esc(k.id)+'"><b>'+esc(k.name)+'</b><small>за день: '+fmt(v)+'</small></button>'}).join('')+'</div>'+
+  (S.ui.qaAmt&&q.kp.some(k=>k.id===S.ui.qaAmt)?'<div class="qa-amt"><label>'+esc((q.kp.find(k=>k.id===S.ui.qaAmt)||{}).name)+': сумма<input id="qaAmtV" class="nm" inputmode="decimal" placeholder="0" aria-label="Сумма в гривнах"></label><button class="btn" data-act="qaAmtOk">'+(q.minus?'Убрать':'Добавить')+'</button></div>':'')+
+  (log.length?'<div class="qa-log">'+log.map(l=>'<span>'+esc(l.t)+'</span>').join('')+'<button class="btn ghost" data-act="qaUndo">Отменить последнее</button></div>':'<p class="muted" style="margin:10px 0 0;font-size:13px">Выбери сотрудника и нажми на показатель. Каждое нажатие добавляет одну штуку за выбранный день. Для «грн» откроется поле суммы.</p>')+'</div>'}
+function qaAmt(){const q=qaState(),kid=S.ui.qaAmt,k=getKpis().find(x=>x.id===kid),el=$('#qaAmtV');if(!k||!q.eid||!el)return;const v=parseFloat(String(el.value).replace(',','.'));if(!isFinite(v)||v<=0){toast('Введи сумму');return}
+ const cur=entryVal(q.date,q.eid,kid),nv=Math.max(0,cur+(q.minus?-v:v));setEntry(q.date,q.eid,kid,nv);const e=q.em.find(x=>x.id===q.eid);(S.ui.qaLog=S.ui.qaLog||[]).push({d:q.date,e:q.eid,k:kid,dv:nv-cur,t:(e?e.name:'')+': '+k.name+' '+(q.minus?'−':'+')+fmt(v)});S.ui.qaAmt=null;S._keep=true;render()}
+function qaAdd(kid){const q=qaState();const k=getKpis().find(x=>x.id===kid);if(!k||!q.eid)return;
+ if(k.unit){S.ui.qaAmt=S.ui.qaAmt===kid?null:kid;S._keep=true;render();setTimeout(()=>{const el=$('#qaAmtV');if(el)el.focus()},30);return}const cur=entryVal(q.date,q.eid,kid),nv=Math.max(0,cur+(q.minus?-1:1));if(nv===cur)return;
  setEntry(q.date,q.eid,kid,nv);const e=q.em.find(x=>x.id===q.eid);(S.ui.qaLog=S.ui.qaLog||[]).push({d:q.date,e:q.eid,k:kid,dv:nv-cur,t:(e?e.name:'')+': '+k.name+' '+(nv>cur?'+1':'−1')});S._keep=true;render()}
 function qaUndo(){const l=(S.ui.qaLog||[]).pop();if(!l)return;const cur=entryVal(l.d,l.e,l.k);setEntry(l.d,l.e,l.k,Math.max(0,cur-l.dv));S._keep=true;render()}
 /* ================= contest ================= */

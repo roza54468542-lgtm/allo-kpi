@@ -1,4 +1,4 @@
-const APP_VER='v54';
+const APP_VER='v55';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -793,7 +793,7 @@ function repCard(e){
 /* ================= zones on the planogram ================= */
 const ZPAL=['#22b04f','#2f62e0','#ff7f27','#8b1e33','#a855f7','#06b6d4','#eab308','#ec4899'];
 const ZNONE='#7c8696';
-const PLAN={src:'planogram.jpg?v=4',w:2560,h:1748};
+const PLAN={src:'planogram.jpg?v=5',w:2560,h:1748};
 const PLAN_ZONES=[
  {k:"akstv",name:"Акс ТВ",who:"Іван",pts:[650, 529, 790, 529, 790, 668, 650, 668]},
  {k:"aksrk",name:"Акс РК",who:"Іван",pts:[661, 540, 690, 540, 690, 658, 661, 658]},
@@ -806,7 +806,7 @@ const PLAN_ZONES=[
  {k:"tws",name:"TWS",who:"Іван",pts:[2279, 476, 2313, 476, 2313, 727, 2279, 727]},
  {k:"acoustic",name:"Акустика",who:"Іван",pts:[2313, 468, 2346, 468, 2346, 745, 2313, 745]},
  {k:"vitrina",name:"Вітрина БТ",who:"Артем",pts:[650, 789, 700, 789, 700, 1046, 650, 1046]},
- {k:"rozetki",name:"Роутери",who:"Артем",pts:[2095, 312, 2147, 312, 2147, 446, 2095, 446]},
+ {k:"rozetki",name:"Роутери",who:"Артем",pts:[2071, 318, 2108, 318, 2108, 450, 2071, 450]},
  {k:"sm_l",name:"Смартфони (ліво)",who:"Артем",pts:[859, 803, 908, 803, 908, 983, 859, 983]},
  {k:"sm_top",name:"Смартфони (верх)",who:"Артем",pts:[935, 792, 1074, 792, 1074, 822, 935, 822]},
  {k:"sm_isl",name:"Смартфони (острів)",who:"Артем",pts:[942, 831, 1067, 831, 1067, 998, 942, 998]},
@@ -895,8 +895,10 @@ function zMig(){if(ZMIGD||S.demo||!allLoaded()||!live())return;const zs=D().zone
 function zMig2(zs){
  const o=zs.find(q=>q.pk==='rozetki'&&!isZone(q));
  if(o){let ch=false;if(o.name==='Розетки'){o.name='Роутери';ch=true}
-  if(o.pts&&o.pts.length===8&&o.pts[0]===859&&o.pts[1]===803&&o.pts[2]===908){o.pts=[2095,312,2147,312,2147,446,2095,446];ch=true}
+  if(o.pts&&o.pts.length===8&&o.pts[0]===859&&o.pts[1]===803&&o.pts[2]===908){o.pts=[2071,318,2108,318,2108,450,2071,450];ch=true}
+  if(o.pts&&o.pts.length===8&&o.pts[0]===2095&&o.pts[1]===312){o.pts=[2071,318,2108,318,2108,450,2071,450];ch=true}
   if(ch)saveZone(o)}
+ if(!o&&!zs.some(q=>!isZone(q)&&/^(Розетки|Роутери)$/.test(q.name||''))){const pz=PLAN_ZONES.find(q=>q.k==='rozetki'),z={id:zid('rozetki'),pk:'rozetki',kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''};zs.push(z);saveZone(z)}
  const bad=zs.find(q=>q.pk==='sm_ref');if(bad){bad.pk='sm_l';bad.name='Смартфони (ліво)';saveZone(bad)}
  else if(!zs.some(q=>q.pk==='sm_l')&&!(S.cfg&&S.cfg.refV53)){const pz=PLAN_ZONES.find(q=>q.k==='sm_l'),z={id:zid('sm_l'),pk:'sm_l',kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''};zs.push(z);saveZone(z)}
  const bt=zs.find(q=>q.pk==='sm_bot'&&!isZone(q));

@@ -1,4 +1,4 @@
-const APP_VER='v53';
+const APP_VER='v54';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -793,7 +793,7 @@ function repCard(e){
 /* ================= zones on the planogram ================= */
 const ZPAL=['#22b04f','#2f62e0','#ff7f27','#8b1e33','#a855f7','#06b6d4','#eab308','#ec4899'];
 const ZNONE='#7c8696';
-const PLAN={src:'planogram.jpg?v=3',w:2560,h:1748};
+const PLAN={src:'planogram.jpg?v=4',w:2560,h:1748};
 const PLAN_ZONES=[
  {k:"akstv",name:"Акс ТВ",who:"Іван",pts:[650, 529, 790, 529, 790, 668, 650, 668]},
  {k:"aksrk",name:"Акс РК",who:"Іван",pts:[661, 540, 690, 540, 690, 658, 661, 658]},
@@ -807,10 +807,10 @@ const PLAN_ZONES=[
  {k:"acoustic",name:"Акустика",who:"Іван",pts:[2313, 468, 2346, 468, 2346, 745, 2313, 745]},
  {k:"vitrina",name:"Вітрина БТ",who:"Артем",pts:[650, 789, 700, 789, 700, 1046, 650, 1046]},
  {k:"rozetki",name:"Роутери",who:"Артем",pts:[2095, 312, 2147, 312, 2147, 446, 2095, 446]},
- {k:"sm_ref",name:"Смартфони РЕФ",who:"Артем",pts:[859, 803, 908, 803, 908, 983, 859, 983]},
+ {k:"sm_l",name:"Смартфони (ліво)",who:"Артем",pts:[859, 803, 908, 803, 908, 983, 859, 983]},
  {k:"sm_top",name:"Смартфони (верх)",who:"Артем",pts:[935, 792, 1074, 792, 1074, 822, 935, 822]},
  {k:"sm_isl",name:"Смартфони (острів)",who:"Артем",pts:[942, 831, 1067, 831, 1067, 998, 942, 998]},
- {k:"sm_bot",name:"Смартфони (низ)",who:"Артем",pts:[935, 1008, 1074, 1008, 1074, 1035, 935, 1035]},
+ {k:"sm_bot",name:"Смартфони РЕФ",who:"Артем",pts:[935, 1008, 1074, 1008, 1074, 1035, 935, 1035]},
  {k:"sm_r",name:"Смартфони (право)",who:"Артем",pts:[1080, 831, 1112, 831, 1112, 991, 1080, 991]},
  {k:"iqos",name:"IQOS / ТО партнера",who:"Артем",pts:[1330, 831, 1383, 831, 1383, 991, 1330, 991]},
  {k:"it_isl",name:"Акс IT (острів)",who:"Артем",pts:[1388, 824, 1527, 824, 1527, 1004, 1388, 1004]},
@@ -897,8 +897,12 @@ function zMig2(zs){
  if(o){let ch=false;if(o.name==='Розетки'){o.name='Роутери';ch=true}
   if(o.pts&&o.pts.length===8&&o.pts[0]===859&&o.pts[1]===803&&o.pts[2]===908){o.pts=[2095,312,2147,312,2147,446,2095,446];ch=true}
   if(ch)saveZone(o)}
- if(!(S.cfg&&S.cfg.refV51)&&!zs.some(q=>q.pk==='sm_ref')){const pz=PLAN_ZONES.find(q=>q.k==='sm_ref'),z={id:zid('sm_ref'),pk:'sm_ref',kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''};zs.push(z);saveZone(z)}
- if(!(S.cfg&&S.cfg.refV51))saveCfg({refV51:true})}
+ const bad=zs.find(q=>q.pk==='sm_ref');if(bad){bad.pk='sm_l';bad.name='Смартфони (ліво)';saveZone(bad)}
+ else if(!zs.some(q=>q.pk==='sm_l')&&!(S.cfg&&S.cfg.refV53)){const pz=PLAN_ZONES.find(q=>q.k==='sm_l'),z={id:zid('sm_l'),pk:'sm_l',kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''};zs.push(z);saveZone(z)}
+ const bt=zs.find(q=>q.pk==='sm_bot'&&!isZone(q));
+ if(bt){if(bt.name==='Смартфони (низ)'){bt.name='Смартфони РЕФ';saveZone(bt)}}
+ else if(!(S.cfg&&S.cfg.refV53)){const pz=PLAN_ZONES.find(q=>q.k==='sm_bot'),z={id:zid('sm_bot'),pk:'sm_bot',kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''};zs.push(z);saveZone(z)}
+ if(!(S.cfg&&S.cfg.refV53))saveCfg({refV53:true})}
 const getZones=()=>(zMig(),D().zones||[]).filter(z=>z&&z.pts&&z.pts.length>=6&&!zLegacy(z)&&(zFixRect(z),true)).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
 const isZone=z=>z.kind==='zone';
 const zt=z=>z.t||(isZone(z)?'zone':'furn');

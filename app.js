@@ -1,4 +1,4 @@
-const APP_VER='v51';
+const APP_VER='v52';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -890,7 +890,8 @@ function zFixRect(z){if(z.kind!=='zone'||isRect(z.pts))return;let x0=1e9,y0=1e9,
 const ZLEG={};
 function zLegacy(z){if(z.kind&&!(z.kind==='obj'&&!z.pk))return false;if(!ZLEG[z.id]){ZLEG[z.id]=1;setTimeout(()=>{try{delZoneDb(z.id)}catch(_){}},500)}return true}
 let ZMIGD=false;
-function zMig(){if(ZMIGD||S.demo)return;const zs=D().zones||[];if(!zs.length)return;ZMIGD=true;
+function zMig(){if(ZMIGD||S.demo||!allLoaded()||!live())return;const zs=D().zones||[];if(!zs.length)return;ZMIGD=true;try{zMig2(zs)}catch(e){}}
+function zMig2(zs){
  const o=zs.find(q=>q.pk==='rozetki'&&!isZone(q));
  if(o){let ch=false;if(o.name==='Розетки'){o.name='Роутери';ch=true}
   if(o.pts&&o.pts.length===8&&o.pts[0]===859&&o.pts[1]===803&&o.pts[2]===908){o.pts=[2095,312,2147,312,2147,446,2095,446];ch=true}

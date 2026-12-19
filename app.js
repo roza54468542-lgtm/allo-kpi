@@ -1,4 +1,4 @@
-const APP_VER='v52';
+const APP_VER='v53';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -538,7 +538,7 @@ function viewLock(){
    '<div class="err" role="status">'+esc(S.lerr)+'</div>'+
    '<button class="btn" type="submit" data-act="signin"'+(S.authBusy?' disabled':'')+'>'+(S.authBusy?'Подождите…':'Войти')+'</button>'+
    '<button class="btn ghost" type="button" data-act="signup"'+(S.authBusy?' disabled':'')+'>Создать аккаунт</button>'+
-   '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button></form>'+demoBtn}
+   '<button class="lnk" type="button" data-act="reset">Забыли пароль?</button>'+(/timeout|слишком долго|не завершился/i.test(S.lerr||'')?'<div class="note" style="margin:10px 0;text-align:left;font-size:14px">Вход завис в браузере телефона. Закрой другие вкладки и окна этого приложения, затем нажми кнопку ниже и войди заново.<br><button class="btn" type="button" data-act="resetAuth" style="margin-top:8px">Сбросить данные входа и обновить</button></div>':'')+'</form>'+demoBtn}
  return '<div class="lock"><div class="box"><small class="muted" style="position:fixed;right:10px;bottom:6px;opacity:.6">'+APP_VER+'</small><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><h1>'+title+'</h1>'+(sub?'<p class="muted" style="margin:0">'+sub+'</p>':'')+body+'</div></div>'}
 function shell(inner){
  const t=S.ui.tab;
@@ -569,6 +569,7 @@ function act(a,t){
   case 'signin':doAuth('in');return;
   case 'signup':doAuth('up');return;
   case 'reset':resetPass();return;
+  case 'resetAuth':{try{localStorage.setItem('allo_reset','1')}catch(e){}try{if(navigator.serviceWorker)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()))}catch(e){}try{if(window.caches)caches.keys().then(k=>k.forEach(n=>caches.delete(n)))}catch(e){}setTimeout(()=>location.reload(),400);return}
   case 'tab':if(d.v==='enter'){S.ui.tab='set';S.ui.set='entry'}else{S.ui.tab=d.v;if(d.v==='set')S.ui.set=null}if(d.v==='people')S.ui.emp=null;render();window.scrollTo(0,0);return;
   case 'mode':S.ui.mode=d.v;render();return;
   case 'ym':S.ui.ym=addMonth(S.ui.ym,+d.d);render();return;

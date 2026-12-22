@@ -1,4 +1,4 @@
-const APP_VER='v57';
+const APP_VER='v58';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -614,7 +614,7 @@ function viewLock(){
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
- return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти">⏻</button></div></header>'+
+ return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button></div></header>'+
   '<nav class="tabs" aria-label="Разделы">'+tab('zones','Зал')+tab('people','Статистика')+tab('home','Главная')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
 function render(){
  const app=$('#app');if(!app)return;
@@ -873,7 +873,7 @@ function repCard(e){
 /* ================= zones on the planogram ================= */
 const ZPAL=['#22b04f','#2f62e0','#ff7f27','#8b1e33','#a855f7','#06b6d4','#eab308','#ec4899'];
 const ZNONE='#7c8696';
-const PLAN={src:'planogram.jpg?v=5',w:2560,h:1748};
+const PLAN={src:'planogram.jpg?v=6',w:2560,h:1748};
 const PLAN_ZONES=[
  {k:"akstv",name:"Акс ТВ",who:"Іван",pts:[650, 529, 790, 529, 790, 668, 650, 668]},
  {k:"aksrk",name:"Акс РК",who:"Іван",pts:[661, 540, 690, 540, 690, 658, 661, 658]},
@@ -972,6 +972,12 @@ const ZLEG={};
 function zLegacy(z){if(z.kind&&!(z.kind==='obj'&&!z.pk))return false;if(!ZLEG[z.id]){ZLEG[z.id]=1;setTimeout(()=>{try{delZoneDb(z.id)}catch(_){}},500)}return true}
 let ZMIGD=false;
 function zMig(){if(ZMIGD||S.demo||!allLoaded()||!live())return;const zs=D().zones||[];if(!zs.length)return;ZMIGD=true;try{zMig2(zs)}catch(e){}}
+// Предметы мебели нельзя двигать вручную, поэтому их форма всегда должна совпадать с картинкой планограммы.
+function zHeal(zs){const seen={};let n=0;
+ zs.filter(z=>z&&z.kind==='obj'&&z.pk).sort((a,b)=>(b.emp?1:0)-(a.emp?1:0)).forEach(z=>{const p=PLAN_ZONES.find(q=>q.k===z.pk);if(!p)return;
+  if(seen[z.pk]){const i=zs.indexOf(z);if(i>=0)zs.splice(i,1);delZoneDb(z.id);n++;return}seen[z.pk]=1;
+  if(String(z.pts)===String(p.pts)&&!z.rs&&!z.shape&&!z.rot)return;
+  z.pts=p.pts.slice();delete z.rs;delete z.shape;delete z.rot;saveZone(z);n++});return n}
 function zMig2(zs){
  const o=zs.find(q=>q.pk==='rozetki'&&!isZone(q));
  if(o){let ch=false;if(o.name==='Розетки'){o.name='Роутери';ch=true}
@@ -984,7 +990,8 @@ function zMig2(zs){
  const bt=zs.find(q=>q.pk==='sm_bot'&&!isZone(q));
  if(bt){if(bt.name==='Смартфони (низ)'){bt.name='Смартфони РЕФ';saveZone(bt)}}
  else if(!(S.cfg&&S.cfg.refV53)){const pz=PLAN_ZONES.find(q=>q.k==='sm_bot'),z={id:zid('sm_bot'),pk:'sm_bot',kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''};zs.push(z);saveZone(z)}
- if(!(S.cfg&&S.cfg.refV53))saveCfg({refV53:true})}
+ if(!(S.cfg&&S.cfg.refV53))saveCfg({refV53:true});
+ zHeal(zs)}
 const getZones=()=>(zMig(),D().zones||[]).filter(z=>z&&z.pts&&z.pts.length>=6&&!zLegacy(z)&&(zFixRect(z),true)).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
 const isZone=z=>z.kind==='zone';
 const zt=z=>z.t||(isZone(z)?'zone':'furn');

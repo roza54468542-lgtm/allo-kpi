@@ -1,4 +1,4 @@
-const APP_VER='v56';
+const APP_VER='v57';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -1170,7 +1170,7 @@ document.addEventListener('pointermove',e=>{
   S.zv={x:v0.x+(v0.w-nw)*fx,y:v0.y+(v0.h-nh)*fy,w:nw};zclamp();zApplyView();return}
  if(!zd||e.pointerId!==zd.id)return;
  if(zd.mode==='tok'){const dx=e.clientX-zd.sx,dy=e.clientY-zd.sy;
-  if(!zd.moved&&Math.hypot(dx,dy)>8){zd.moved=true;const g=document.createElement('div');g.className='zghost';g.style.setProperty('--c',zd.el.style.getPropertyValue('--c'));g.innerHTML=zd.el.querySelector('.ztav').innerHTML+'<b>'+esc(zd.el.querySelector('b').textContent)+'</b>';document.body.appendChild(g);zd.ghost=g;zd.el.classList.add('lift')}
+  if(!zd.moved&&Math.hypot(dx,dy)>8&&(e.pointerType!=='touch'||Math.abs(dy)>Math.abs(dx))){zd.moved=true;const g=document.createElement('div');g.className='zghost';g.style.setProperty('--c',zd.el.style.getPropertyValue('--c'));g.innerHTML=zd.el.querySelector('.ztav').innerHTML+'<b>'+esc(zd.el.querySelector('b').textContent)+'</b>';document.body.appendChild(g);zd.ghost=g;zd.el.classList.add('lift')}
   if(zd.moved){zd.ghost.style.left=e.clientX+'px';zd.ghost.style.top=e.clientY+'px';
    const svg=$('#zsvg');let hot=null;if(svg){const r=svg.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){const p=zpt(e);const z=getZones().filter(q=>ownable(q)&&zIn(q,p.x,p.y)).sort((a,b)=>zArea(a)-zArea(b))[0];hot=z?z.id:null}}
    if(hot!==zd.hot){svg&&svg.querySelectorAll('.zp.hot').forEach(n=>n.classList.remove('hot'));const n=hot&&svg.querySelector('[data-zp="'+hot+'"]');if(n)n.classList.add('hot');zd.hot=hot}}

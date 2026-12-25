@@ -1,4 +1,4 @@
-const APP_VER='v59';
+const APP_VER='v60';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -480,7 +480,7 @@ function viewSettings(){
 const WK_TPL=['Протереть пыль','Выставить товар','Поправить ценники','Навести порядок','Пополнить товар','Убрать лишнее'];
 const wkToday=()=>dstr(new Date());
 function wkVisible(){const t=wkToday();return(D().notes||[]).filter(n=>n&&(!n.done||n.doneD===t)).slice().sort((a,b)=>(a.t||0)-(b.t||0))}
-const wkNm=n=>{if(!n.zone)return '';const z=wkZone(n);if(z)return zNamed(z);return n.zname==='Новая зона'?'':(n.zname||'')};
+const wkNm=n=>{if(n.title)return n.title;if(!n.zone)return '';const z=wkZone(n);if(z)return zNamed(z);return n.zname==='Новая зона'?'':(n.zname||'')};
 const wkZone=n=>n.zone?getZones().find(z=>z.id===n.zone):null;
 function wkOwner(n){const z=wkZone(n);return z?zOwner(z):''}
 function wkGroups(){const em=getEmps(),v=wkVisible(),known={};em.forEach(e=>{known[e.id]=1});
@@ -502,6 +502,12 @@ function wkSelInfo(){const s=S.ui.nZone;if(!s)return '<p class="muted" style="ma
  if(s==='*')return '<p style="margin:0 0 8px">Выбрано: <b>Общее по залу</b></p>';
  const z=getZones().find(q=>q.id===s);if(!z)return '';const o=zOwnerName(z);
  return '<p style="margin:0 0 8px">Выбрано: <b data-zn="'+esc(z.id)+'">'+esc(z.name||'Зона')+'</b> · '+(o?'отвечает <b>'+esc(o)+'</b>':'<span class="muted">ответственный не назначен, будет в «Общих»</span>')+'</p>'+zNameUI(z)}
+// Правка одного замечания: своё название (только для него) и текст.
+function wkEditUI(n){const e=S.ui.nEd,z=wkZone(n);
+ return '<div class="wked"><label><span>Название в этом замечании</span><input id="nEdT" maxlength="40" autocomplete="off" value="'+esc(e.title)+'" placeholder="'+esc(z&&zNamed(z)?zNamed(z):'Без названия')+'"></label><label><span>Что сделать</span><input id="nEdX" autocomplete="off" enterkeyhint="done" value="'+esc(e.text)+'"></label><div class="row-gap"><button class="btn" data-act="nEdOk">Сохранить</button><button class="btn ghost" data-act="nEdNo">Отмена</button></div></div>'}
+function wkEdSave(){const e=S.ui.nEd;if(!e)return;const n=(D().notes||[]).find(x=>x.id===e.id);if(!n){S.ui.nEd=null;S._keep=true;render();return}
+ const tx=e.text.trim(),ti=e.title.trim(),z=wkZone(n),own=z?zNamed(z):(n.zone?wkNm(Object.assign({},n,{title:''})):'');if(!tx){toast('Напиши, что нужно сделать');return}
+ n.text=tx;if(ti&&ti!==own)n.title=ti;else delete n.title;saveNote(n);S.ui.nEd=null;S._keep=true;render();toast('Сохранено')}
 function secWalk(){
  const groups=wkGroups().filter(g=>g.list.length),open=wkVisible().filter(n=>!n.done).length;
  let h='<div class="card"><h3>Утренний обход</h3><p class="muted" style="margin:0 0 10px">Пройди по залу и записывай замечания по зонам. Каждое попадёт к тому, кто отвечает за зону. Невыполненное переносится на следующий день.</p>'+
@@ -512,7 +518,7 @@ function secWalk(){
   '<div class="card"><h3>Список на сегодня'+(open?' · '+open:'')+'</h3>';
  if(!groups.length)h+='<p class="muted" style="margin:0">Замечаний пока нет.</p>';
  groups.forEach(g=>{h+='<div class="wkg" style="--c:'+g.col+'"><div class="wkgh"><i class="zdot" style="background:'+g.col+'"></i><b>'+esc(g.name)+'</b><span class="muted">'+g.list.filter(n=>!n.done).length+'</span></div>'+
-  g.list.map(n=>{const a=wkAge(n);return '<div class="wki'+(n.done?' done':'')+'"><button class="wkc" data-act="nDone" data-id="'+esc(n.id)+'" aria-pressed="'+(n.done?'true':'false')+'" aria-label="Отметить как сделанное">'+(n.done?'✓':'')+'</button><div class="wkt">'+(n.zone?'<b data-znp="'+esc(n.zone)+'">'+esc(wkNm(n)?wkNm(n)+': ':'')+'</b>':'')+esc(n.text)+(a>0&&!n.done?' <small class="wkage">висит '+a+' дн.</small>':'')+'</div><button class="ib" data-act="nDel" data-id="'+esc(n.id)+'" aria-label="Удалить замечание">×</button></div>'}).join('')+'</div>'});
+  g.list.map(n=>{const a=wkAge(n);if(S.ui.nEd&&S.ui.nEd.id===n.id)return wkEditUI(n);return '<div class="wki'+(n.done?' done':'')+'"><button class="wkc" data-act="nDone" data-id="'+esc(n.id)+'" aria-pressed="'+(n.done?'true':'false')+'" aria-label="Отметить как сделанное">'+(n.done?'✓':'')+'</button><button class="wkt" data-act="nEdit" data-id="'+esc(n.id)+'" title="Изменить">'+(n.zone||n.title?'<b'+(n.title?'':' data-znp="'+esc(n.zone)+'"')+'>'+esc(wkNm(n)?wkNm(n)+': ':'')+'</b>':'')+esc(n.text)+(a>0&&!n.done?' <small class="wkage">висит '+a+' дн.</small>':'')+'<svg class="wkpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button><button class="ib" data-act="nDel" data-id="'+esc(n.id)+'" aria-label="Удалить замечание">×</button></div>'}).join('')+'</div>'});
  h+='<div class="row-gap" style="margin-top:12px"><button class="btn" data-act="nPdf">Скачать PDF</button><button class="btn ghost" data-act="nJpg">Скачать картинкой JPEG</button></div></div>';
  return h}
 function wkAdd(){const txt=String(S.ui.nTxt||'').trim();
@@ -544,7 +550,8 @@ async function wkJpg(){if(!wkVisible().some(n=>!n.done)){toast('Нет невы�
  const c=(await wkRender(true))[0];
  c.toBlob(async b=>{if(!b){toast('Не удалось собрать картинку');return}if(!S.dl){toast('Сохранение файлов здесь недоступно');return}
   try{await S.dl.save({filename:'Обход зон '+wkToday()+'.jpg',data:b});toast('Картинка сохранена')}catch(e){if(e&&e.code==='declined')return;toast('Не удалось сохранить файл')}},'image/jpeg',0.92)}
-document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='nTxt')S.ui.nTxt=t.value});
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='nTxt')S.ui.nTxt=t.value;if(t&&S.ui.nEd){if(t.id==='nEdT')S.ui.nEd.title=t.value;if(t.id==='nEdX')S.ui.nEd.text=t.value}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&/^nEd[TX]$/.test(e.target.id||'')){e.preventDefault();wkEdSave()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nTxt'){e.preventDefault();S.ui.nTxt=e.target.value;wkAdd()}});
 function secStaff(){
  const all=D().emps.slice().sort((a,b)=>(a.order||0)-(b.order||0));const act=all.filter(e=>e.active!==false),arch=all.filter(e=>e.active===false);
@@ -718,6 +725,9 @@ function act(a,t){
   case 'nAdd':{const i=$('#nTxt');if(i)S.ui.nTxt=i.value;wkAdd();return}
   case 'nDone':{const n=(D().notes||[]).find(x=>x.id===d.id);if(!n)return;n.done=!n.done;n.doneD=n.done?wkToday():'';saveNote(n);S._keep=true;render();return}
   case 'nDel':{const dd=D();dd.notes=(dd.notes||[]).filter(x=>x.id!==d.id);if(!S.demo)S.notes=dd.notes;delNoteDb(d.id);S._keep=true;render();toast('Удалено');return}
+  case 'nEdit':{const n=(D().notes||[]).find(x=>x.id===d.id);if(!n)return;S.ui.nEd={id:n.id,title:wkNm(n),text:n.text||''};S._keep=true;render();const i=$('#nEdT');if(i)try{i.focus();i.select()}catch(_){}return}
+  case 'nEdOk':wkEdSave();return;
+  case 'nEdNo':S.ui.nEd=null;S._keep=true;render();return;
   case 'nPdf':wkPdf();return;
   case 'nJpg':wkJpg();return;
   case 'pdfEmp':pdfEmp(d.id);return;

@@ -382,6 +382,28 @@ html{background:var(--bg)}
 .cphd{display:flex;align-items:center;justify-content:space-between;font-size:18px}
 .cpim{display:grid;place-items:center;min-height:min(52dvh,560px)}.cpim img{display:block;max-width:100%;max-height:min(52dvh,560px);border-radius:12px}
 .cpwarn{margin:0;font-size:14px;color:var(--warn)}.cpbox input{width:100%}.cpbox .row-gap .btn{flex:1;min-height:46px}
+.scw{overflow-x:auto;overscroll-behavior-x:contain;margin:0 -4px}
+.sc{border-collapse:separate;border-spacing:0;font-size:14px}
+.sc th,.sc td{padding:0;text-align:center;min-width:36px;height:38px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:500}
+.sc thead th{height:42px;border-top:1px solid var(--line);line-height:1.15}.sc thead small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.sc .we{background:color-mix(in srgb,var(--good) 14%,var(--surface))}.sc .now{box-shadow:inset 0 0 0 2px var(--accent)}.sc .bad{color:var(--bad);font-weight:700;box-shadow:inset 0 -4px 0 var(--bad)}
+.sc .nm{position:sticky;left:0;z-index:2;background:var(--surface);text-align:left;padding:0 8px 0 4px;min-width:92px;font-weight:600;border-right:2px solid var(--line)}.sc .nm small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.sc td.of{background:color-mix(in srgb,#e58aa6 14%,var(--surface))}.sc .cl{background:var(--surface-2);opacity:.65}
+.sc button{width:100%;height:100%;min-height:38px;border:0;background:none;color:inherit;font:inherit;padding:0;display:grid;place-items:center}
+.sc .hr{min-width:52px;font-weight:700}.sc .gr td{font-size:11px;color:var(--warn);height:32px}.sc .gr td.g{background:#a45be0;color:#fff;font-size:14px}
+.sc .wo.on{background:color-mix(in srgb,#e58aa6 60%,var(--surface));font-weight:700}
+.sct{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;font-style:normal;font-weight:700;color:#14181f}.sct.b{width:34px;height:34px;flex:none}.sct.no{background:var(--surface-2)}
+.scl{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:13px;color:var(--muted)}.scl span{display:inline-flex;align-items:center;gap:6px}.scl .sct{width:22px;height:22px;border-radius:6px;font-size:12px}
+.sctb{display:grid;gap:10px}
+.scwn{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.scwn b{color:var(--bad)}.scwn.soft b{color:var(--warn)}.scbad{margin:6px 0 0;color:var(--bad);font-weight:600;font-size:14px}.scbad.soft{color:var(--warn);font-weight:500}
+.scdr{display:flex;align-items:center;gap:10px;padding:5px 0;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}.scdn{flex:1;font-weight:600}.scd.now{border-color:var(--accent)}
+.sch{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:9px 0;border-top:1px solid var(--line)}.sch .grow{flex:1;min-width:110px}.sch .grow span{display:block;font-size:13px}.schh{text-align:right}.schh small{display:block;color:var(--muted)}.schh small.d{color:var(--warn)}
+.sch label{font-size:12px;color:var(--muted);display:grid}.sch input{width:72px;min-height:38px;padding:6px 8px}
+.schm{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.scp{padding:8px 0 12px;border-top:1px solid var(--line)}.scp .srow{border:0}
+.scops{display:grid;gap:4px}.scop{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 8px;border:1px solid transparent;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left}.scop.on{border-color:var(--accent);background:var(--surface-2)}.scop small{display:block;color:var(--muted)}
+.wkoff{font-size:13px;color:var(--warn);font-weight:600}
+@media (max-width:859px){.scpk{place-items:end center}}
 </style>
 </head>
 <body>
@@ -391,7 +413,7 @@ html{background:var(--bg)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=61"></script>
-<script src="app.js?v=61"></script>
+<script src="firebase-config.js?v=62"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>

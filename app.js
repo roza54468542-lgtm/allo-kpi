@@ -1,4 +1,4 @@
-const APP_VER='v60';
+const APP_VER='v61';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -706,6 +706,7 @@ function act(a,t){
   case 'cDel':{const ym=S.ui.ym,C=cGet(ym);C.cats.splice(+d.i,1);cSave(ym,C);S._keep=true;render();return}
   case 'cLock':cLock();return;
   case 'cUnlock':{const ym=S.ui.ym,C=cGet(ym);cSave(ym,{cats:C.cats,win:null,at:''});S._keep=true;render();return}
+  case 'cPic':cpOpen();return;
   case 'pdfContest':pdfContest();return;
   case 'zMultiAssign':zAssignMany(S.ui.zMulti||[],d.e);return;
   case 'zMultiClear':S.ui.zMulti=[];zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}return;
@@ -1384,6 +1385,7 @@ function cCard(cat,ym){const o=cRows(cat,ym);if(!o)return '<div class="card"><h3
   (tie?'<p class="muted" style="margin:8px 0 0;font-size:13px">Ничья на границе призовых мест. Реши по своему правилу, например по МНП или по числу чеков.</p>':'')+(any?'':'<p class="muted" style="margin:8px 0 0">Пока нет данных за этот месяц.</p>')+'</div>'}
 function viewContest(){const ym=S.ui.ym,C=cGet(ym),edit=!!S.ui.cEdit,ks=getKpis();
  let h='<div class="card pbar"><h3>Конкурс</h3><div class="row-gap"><button class="btn'+(edit?'':' ghost')+'" data-act="cEdit">'+(edit?'Готово':'Настроить')+'</button><button class="btn ghost" data-act="pdfContest"'+(S.dl?'':' disabled')+'>PDF</button></div></div>'+monthNav();
+ if(C.cats.length)h+='<button class="btn cpbtn" data-act="cPic">'+svgI('contest')+'Картинка с поздравлением</button>';
  if(C.win){h+='<div class="card cwin"><h3>Итоги зафиксированы'+(C.at?' · '+esc(dLabel(C.at)):'')+'</h3>'+C.cats.map(cat=>{const w=C.win[cat.id]||[];return '<div class="cwl"><b>'+esc(cat.name)+'</b><span>'+(w.length?w.map(x=>esc(x.name)+' <small>'+esc(x.v)+'</small>').join(', '):'нет победителя')+'</span></div>'}).join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cUnlock">Снять фиксацию</button></div></div>'}
  if(edit){h+='<div class="card"><h3>Номинации</h3>'+C.cats.map((c,i)=>'<div class="crow2"><input class="grow" value="'+esc(c.name)+'" data-ch="cName" data-i="'+i+'" aria-label="Название номинации"><select data-ch="cKpi" data-i="'+i+'" aria-label="Показатель">'+Object.keys(cG).map(g=>'<option value="'+g+'"'+(g===cGid(c.kpi)?' selected':'')+'>'+cG[g].n+'</option>').join('')+ks.filter(k=>k.id!=='nkp'&&k.id!=='mnp').map(k=>'<option value="'+esc(k.id)+'"'+(k.id===c.kpi?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select><select data-ch="cN" data-i="'+i+'" aria-label="Сколько победителей">'+[1,2,3].map(n=>'<option value="'+n+'"'+((+c.n||1)===n?' selected':'')+'>'+n+' поб.</option>').join('')+'</select><button class="ib" data-act="cDel" data-i="'+i+'" aria-label="Удалить номинацию">×</button></div>').join('')+'<div class="row-gap" style="margin-top:10px"><button class="btn ghost" data-act="cAdd">+ Номинация</button></div></div>'}
  if(!C.cats.length)return h+'<div class="card"><p class="muted">Номинаций нет. Нажми «Настроить» и добавь первую.</p></div>';
@@ -1391,6 +1393,68 @@ function viewContest(){const ym=S.ui.ym,C=cGet(ym),edit=!!S.ui.cEdit,ks=getKpis(
  if(!C.win)h+='<div class="card"><p class="muted" style="margin:0 0 8px">Когда конкурс закончится, зафиксируй итоги. Они запомнятся даже если цифры потом изменятся.</p><button class="btn" data-act="cLock">Зафиксировать победителей</button></div>';
  return h}
 function cLock(){const ym=S.ui.ym,C=cGet(ym),win={};C.cats.forEach(cat=>{const o=cRows(cat,ym);if(!o)return;const n=Math.max(1,+cat.n||1);win[cat.id]=o.rows.slice(0,n).filter(r=>r.v>0).map(r=>({e:r.e.id,name:r.e.name,v:fmtK(o.k,r.v)}))});cSave(ym,{cats:C.cats,win,at:dstr(new Date())});render();toast('Итоги зафиксированы')}
+/* --- картинка-поздравление --- */
+const CP_ST=[
+ {n:'Праздник',bg:['#d3122f','#8c0a22'],ray:'rgba(255,255,255,.055)',tx:'#ffffff',sub:'#ffd9c2',gold:'#ffd166',card:'#ffffff',ctx:'#1d1115',cs:'#8a5a62',val:'#c3102c',conf:['#ffd166','#ffffff','#ff8fa0','#ffb347']},
+ {n:'Ночь',bg:['#17204a','#0a0e24'],ray:'rgba(255,209,102,.05)',tx:'#ffffff',sub:'#b9c4f2',gold:'#ffcf5c',card:'#232d5e',ctx:'#ffffff',cs:'#aab6ea',val:'#ffcf5c',conf:['#ffcf5c','#7fa2ff','#ff7eb0','#ffffff']},
+ {n:'Зима',bg:['#dff1ff','#a9d4f5'],ray:'rgba(255,255,255,.35)',tx:'#0f2f52',sub:'#2f5f8c',gold:'#e0a21a',card:'#ffffff',ctx:'#0f2f52',cs:'#557a9c',val:'#c3102c',conf:['#ffffff','#ffffff','#ffffff','#ffffff'],snow:1}];
+function cpItems(ym){const C=cGet(ym),out=[];let tie=false;
+ C.cats.forEach(cat=>{const n=Math.max(1,+cat.n||1);let ws=[];
+  if(C.win)ws=(C.win[cat.id]||[]).map(w=>({e:w.e,name:w.name,v:w.v}));
+  else{const o=cRows(cat,ym);if(o){const r=o.rows;ws=r.slice(0,n).filter(x=>x.v>0).map(x=>({e:x.e.id,name:x.e.name,v:fmtK(o.k,x.v)}));if(r.length>n&&r[n-1].v>0&&r[n-1].place===r[n].place)tie=true}}
+  ws.forEach((w,i)=>out.push({nom:cat.name+(ws.length>1?' · '+(i+1)+' место':''),name:w.name,v:w.v,e:getEmps().find(x=>x.id===w.e)||{id:w.e,name:w.name}}))});
+ return{items:out,tie,locked:!!C.win}}
+const cpImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+function cpFit(g,t,w,s,mn){while(s>mn){g.font=F(700,s);if(g.measureText(t).width<=w)break;s-=2}g.font=F(700,s);return fit(g,t,w)}
+function cpRR(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function cpCup(g,cx,cy,s,col,dark){g.save();g.translate(cx,cy);g.scale(s/100,s/100);g.lineCap='round';g.lineJoin='round';
+ g.strokeStyle=col;g.lineWidth=9;[-1,1].forEach(d=>{g.beginPath();g.moveTo(d*30,-38);g.bezierCurveTo(d*66,-42,d*62,4,d*22,8);g.stroke()});
+ g.fillStyle=col;g.beginPath();g.moveTo(-36,-52);g.lineTo(36,-52);g.bezierCurveTo(36,-6,24,14,0,18);g.bezierCurveTo(-24,14,-36,-6,-36,-52);g.fill();
+ g.fillRect(-6,14,12,20);cpRR(g,-26,32,52,14,5);g.fill();
+ g.fillStyle=dark;g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?7:16;g.lineTo(Math.cos(a)*r,-22+Math.sin(a)*r)}g.closePath();g.fill();g.restore()}
+async function cpDraw(ym,si,msg){await fontsReady();const st=CP_ST[si],{items}=cpItems(ym),W=1080,n=items.length,big=n<=3,ch=big?210:156,gap=big?26:20,top=560;
+ const body=n*ch+(n-1)*gap,H=Math.max(1350,top+body+190),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,st.bg[0]);bg.addColorStop(1,st.bg[1]);g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.fillStyle=st.ray;for(let i=0;i<24;i+=2){const a=i*Math.PI/12,b=a+Math.PI/12;g.beginPath();g.moveTo(W/2,190);g.lineTo(W/2+Math.cos(a)*2400,190+Math.sin(a)*2400);g.lineTo(W/2+Math.cos(b)*2400,190+Math.sin(b)*2400);g.fill()}
+ let sd=7+si;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ for(let i=0;i<150;i++){const x=rnd()*W,y=rnd()*H,s=8+rnd()*13,a=rnd()*6.28,k=rnd(),cl=st.conf[Math.floor(rnd()*4)],inTx=(y>265&&y<540&&x>90&&x<W-90)||(y>H-150&&y<H-55&&x>60&&x<W-60);if(inTx)continue;
+  g.save();g.translate(x,y);g.rotate(a);g.globalAlpha=st.snow?.9:.95;g.fillStyle=cl;g.strokeStyle=cl;
+  if(st.snow){if(k<.3){g.lineWidth=3;g.lineCap='round';for(let q=0;q<3;q++){g.rotate(Math.PI/3);g.beginPath();g.moveTo(-s,0);g.lineTo(s,0);g.moveTo(s*.55,-s*.3);g.lineTo(s*.75,0);g.lineTo(s*.55,s*.3);g.moveTo(-s*.55,-s*.3);g.lineTo(-s*.75,0);g.lineTo(-s*.55,s*.3);g.stroke()}}else{g.beginPath();g.arc(0,0,s*.35,0,7);g.fill()}}
+  else if(k<.55)g.fillRect(-s,-s*.35,s*2,s*.7);else if(k<.8){g.beginPath();g.arc(0,0,s*.5,0,7);g.fill()}else{g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(-s*1.4,0);g.bezierCurveTo(-s*.5,-s*1.3,s*.5,s*1.3,s*1.4,0);g.stroke()}
+  g.restore()}
+ g.textBaseline='alphabetic';g.textAlign='center';cpCup(g,W/2,178,170,st.gold,st.bg[0]);
+ g.fillStyle=st.tx;g.font=F(700,94);g.fillText('Поздравляем',W/2,370);g.fillText('победителей!',W/2,464);
+ g.fillStyle=st.sub;g.font=F(600,34);g.fillText(fit(g,storeName()+' · конкурс за '+mLabel(ym).toLowerCase(),W-140),W/2,520);
+ const y0=top+Math.max(0,(H-190-top-body)/2);
+ for(let i=0;i<n;i++){const it=items[i],y=y0+i*(ch+gap),x=70,w=W-140,r=(ch-52)/2,ax=x+34+r,ay=y+ch/2,col=empColor(it.e.id);
+  g.save();g.shadowColor='rgba(0,0,0,.28)';g.shadowBlur=30;g.shadowOffsetY=10;g.fillStyle=st.card;cpRR(g,x,y,w,ch,36);g.fill();g.restore();
+  g.fillStyle=col;g.beginPath();g.arc(ax,ay,r,0,7);g.fill();
+  const im=it.e.avatar&&/^data:image\//.test(it.e.avatar)?await cpImg(it.e.avatar):null;
+  if(im){g.save();g.beginPath();g.arc(ax,ay,r-7,0,7);g.clip();const k=Math.max(2*r/im.width,2*r/im.height);g.drawImage(im,ax-im.width*k/2,ay-im.height*k/2,im.width*k,im.height*k);g.restore()}
+  else{g.fillStyle='#fff';g.font=F(700,Math.round(r*.95));g.textAlign='center';g.textBaseline='middle';g.fillText(String(it.name||'?').trim().split(/\s+/).map(q=>q.charAt(0)).join('').slice(0,2).toUpperCase(),ax,ay+r*.06);g.textBaseline='alphabetic'}
+  g.textAlign='right';g.fillStyle=st.val;g.font=F(700,big?68:54);const vw=g.measureText(it.v).width;g.fillText(it.v,x+w-40,ay+(big?24:19));
+  const tx=ax+r+32,tw=x+w-40-vw-28-tx;g.textAlign='left';g.fillStyle=st.cs;g.font=F(600,big?31:27);g.fillText(fit(g,it.nom,tw),tx,ay-(big?28:20));
+  g.fillStyle=st.ctx;g.fillText(cpFit(g,it.name,tw,big?66:52,30),tx,ay+(big?42:34))}
+ g.textAlign='center';g.fillStyle=st.tx;const m=cpFit(g,msg,W-160,42,26);g.fillText(m,W/2,H-84);
+ return c}
+let CP=null;
+function cpClose(){if(!CP)return;CP.el.remove();if(CP.url)URL.revokeObjectURL(CP.url);CP=null}
+async function cpUpdate(){const me=CP;if(!me)return;const q=++me.q,c=await cpDraw(me.ym,me.st,me.msg.trim()||' ');
+ c.toBlob(b=>{if(CP!==me||q!==me.q)return;if(!b){toast('Не удалось собрать картинку');return}me.blob=b;if(me.url)URL.revokeObjectURL(me.url);me.url=URL.createObjectURL(b);me.el.querySelector('img').src=me.url;me.el.querySelectorAll('.cpgo').forEach(x=>x.disabled=false)},'image/png')}
+function cpOpen(){const ym=S.ui.ym,o=cpItems(ym);if(!o.items.length){toast('Пока нет победителей за этот месяц');return}
+ cpClose();const el=document.createElement('div');el.className='cpov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Картинка с поздравлением');
+ CP={el,ym,st:ym.slice(5)==='12'||ym.slice(5)==='01'?2:0,msg:'Спасибо за работу, так держать!',q:0};
+ let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]}))}catch(e){}
+ const warn=o.tie?'Есть ничья на призовом месте. Проверь, кто победил, прежде чем отправлять.':(o.locked?'':'Итоги ещё не зафиксированы: картинка по цифрам на сейчас.');
+ el.innerHTML='<div class="cpbox"><div class="cphd"><b>Поздравление</b><button class="ib" data-cp="x" aria-label="Закрыть">×</button></div>'+(warn?'<p class="cpwarn">'+warn+'</p>':'')+'<div class="cpim"><img alt="Картинка с победителями конкурса"></div><div class="chips">'+CP_ST.map((s,i)=>'<button class="chip'+(i===CP.st?' on':'')+'" data-cp="s'+i+'">'+s.n+'</button>').join('')+'</div><input maxlength="60" autocomplete="off" aria-label="Подпись внизу картинки" placeholder="Подпись внизу" value="'+esc(CP.msg)+'"><div class="row-gap">'+(can?'<button class="btn cpgo" data-cp="share" disabled>Отправить</button>':'')+'<button class="btn cpgo'+(can?' ghost':'')+'" data-cp="dl" disabled>Скачать</button></div></div>';
+ let tm;el.addEventListener('input',e=>{CP.msg=e.target.value;clearTimeout(tm);tm=setTimeout(cpUpdate,250)});
+ el.addEventListener('click',async e=>{if(e.target===el){cpClose();return}const b=e.target.closest('[data-cp]');if(!b||!CP)return;const a=b.dataset.cp,fn='Победители конкурса '+CP.ym+'.png';
+  if(a==='x')cpClose();
+  else if(a[0]==='s'&&a.length===2){CP.st=+a[1];el.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));cpUpdate()}
+  else if(a==='dl'&&CP.blob){try{await S.dl.save({filename:fn,data:CP.blob});toast('Картинка сохранена')}catch(_){toast('Не удалось сохранить файл')}}
+  else if(a==='share'&&CP.blob){try{await navigator.share({files:[new File([CP.blob],fn,{type:'image/png'})]})}catch(x){if(!x||x.name!=='AbortError')toast('Не получилось отправить. Нажми «Скачать».')}}});
+ document.body.appendChild(el);cpUpdate()}
+document.addEventListener('keydown',e=>{if(CP&&e.key==='Escape'){e.stopPropagation();cpClose()}},true);
 async function pdfContest(){await fontsReady();const ym=S.ui.ym,C=cGet(ym);
  const c=pdfFrame('Конкурс','Конкурс за '+mLabel(ym).toLowerCase()+(C.at?', итоги от '+dLabel(C.at):''),(g,W,H)=>{let y=360;
   C.cats.forEach(cat=>{const o=cRows(cat,ym);if(!o)return;const n=Math.max(1,+cat.n||1),lead=o.rows.length?o.rows[0].v:0;

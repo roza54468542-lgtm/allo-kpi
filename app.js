@@ -1,4 +1,4 @@
-const APP_VER='v62';
+const APP_VER='v63';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -756,6 +756,7 @@ function ch(a,t){
   case 'repEmp':if(S.rep)S.rep.empMap[+d.i]=t.value;return;
   case 'repCol':if(S.rep)S.rep.colMap[+d.i]=t.value;return;
   case 'zName':{const z=getZones().find(q=>q.id===d.id);if(!z)return;{const nm=t.value.trim()||(isZone(z)?'Новая зона':((PLAN_ZONES.find(q=>q.k===z.pk)||PLAN_SCENE.find(q=>q.k===z.pk)||{}).name||'Объект'));if(nm===z.name)return;z.name=nm}saveZone(z);t.value=zNamed(z);zNameSync(z);if(!zImgOn())zFull();toast('Название сохранено');return}
+  case 'scPhoto':{const f=t.files&&t.files[0];t.value='';if(f)phOpen(f);return}
   case 'scFile':{const f=t.files&&t.files[0];t.value='';if(f)scLoad(f);return}
   case 'scName':{const l=clone(scPeople()),p=l.find(x=>x.id===t.dataset.id),v=t.value.trim();if(p&&v){p.name=v;scPeopleSave(l);toast('Сохранено')}else if(p)t.value=p.name;return}
   case 'scNorm':{const v=Math.max(0,Math.min(400,Math.round(+t.value||0)));scPut({n:{[t.dataset.id]:v}},S.ui.ym);t.blur();scR();return}
@@ -1391,7 +1392,9 @@ const scShort=p=>{const w=String(p.name||'').trim().split(/\s+/);return w.length
 const scWork=ym=>{let n=0;for(let d=1;d<=dim(ym);d++){const w=scWd(ym,d);if(w&&w<6)n++}return n*8};
 const scNorm=(ym,p)=>{const n=scDoc(ym).n;return n&&n[p]>0?+n[p]:scWork(ym)};
 function scSum(ym,p){let h=0,s=0,o=0;for(let d=1;d<=dim(ym);d++){const v=scGet(ym,p,d);if(v&&SH[v].h){h+=SH[v].h;s++}else if(!v)o++}return{h,s,o,df:h-scNorm(ym,p)}}
-function scDay(ym,d){const doc=scDoc(ym),on=[],W=[];scList(ym).forEach(p=>{const v=scGet(ym,p.id,d);if(v&&SH[v].h)on.push({p,v})});
+const scGX=ym=>{const r=scDraft(ym);return r&&r.g?r:scDoc(ym)};
+function scPutGX(ym,k,d){const o=scGX(ym),v=scOn(o,k,d)?0:1;if(o===scDraft(ym))(o[k]=o[k]||{})[d]=v;else scPut({[k]:{[d]:v}},ym)}
+function scDay(ym,d){const doc=scGX(ym),on=[],W=[];scList(ym).forEach(p=>{const v=scGet(ym,p.id,d);if(v&&SH[v].h)on.push({p,v})});
  const closed=scOn(doc,'x',d);if(!closed){const cl=on.filter(o=>SH[o.v].b==='19:00');
   if(on.length<2)W.push('few');if(on.length&&!cl.length)W.push('nocl');else if(cl.length&&cl.every(o=>o.p.nov))W.push('nov');
   if(on.length&&!on.some(o=>o.p.dm||o.v==='D'))W.push('nodm');if(!scOn(doc,'g',d))W.push('grd')}
@@ -1401,7 +1404,7 @@ function scPut(patch,ym){const dd=D();dd.sched=dd.sched||{};dd.sched[ym]=mergeDe
  qWrite('sched/'+ym,async()=>{const r=S.db.doc('sched/'+ym);if(S.schS[ym])await r.update(patch);else{await r.set(clone(S.sched[ym]));S.schS[ym]=1}})}
 function scReplace(ym,doc){const dd=D();dd.sched=dd.sched||{};dd.sched[ym]=doc;if(live())qWrite('sched/'+ym,async()=>{await S.db.doc('sched/'+ym).set(clone(doc));S.schS[ym]=1})}
 function scPeopleSave(l){if(!S.demo&&!allLoaded()){toast('Подожди, данные ещё загружаются');return false}saveCfg({schedP:l});return true}
-function scSet(ym,p,d,v){const dr=scDraft(ym);if(dr){(dr.c[p]=dr.c[p]||{})[d]=v}else scPut({c:{[p]:{[d]:v}}},ym)}
+function scSet(ym,p,d,v){const dr=scDraft(ym);if(dr){(dr.c[p]=dr.c[p]||{})[d]=v;if(dr.q&&dr.q[p])delete dr.q[p][d]}else scPut({c:{[p]:{[d]:v}}},ym)}
 const scR=()=>{S._keep=true;render()};
 /* --- автографик --- */
 function scAuto(ym,seed){let sd=seed%2147483646+1;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
@@ -1429,14 +1432,14 @@ let scX={ym:'',x:0};
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('scw')){scX.x=t.scrollLeft}},true);
 function scFix(ym){requestAnimationFrame(()=>{const w=document.querySelector('.scw');if(!w)return;if(scX.ym!==ym){scX={ym,x:0};const t=w.querySelector('th.now');if(t)scX.x=Math.max(0,t.offsetLeft-150)}w.scrollLeft=scX.x})}
 const scTag=(v,big)=>'<i class="sct'+(big?' b':'')+'" style="background:'+SH[v].c+'">'+SH[v].t+'</i>';
-function scTable(ym,mode){const n=dim(ym),doc=scDoc(ym),ps=mode==='auto'?scPeople().filter(p=>!p.off):scList(ym),td=dstr(new Date()),ed=mode==='edit',au=mode==='auto',has=scHas(ym);
+function scTable(ym,mode){const n=dim(ym),doc=scDoc(ym),ps=mode==='auto'?scPeople().filter(p=>!p.off):scList(ym),td=dstr(new Date()),ed=mode==='edit',au=mode==='auto',has=scHas(ym),qq=scDraft(ym)&&scDraft(ym).q;
  let h='<div class="scw" tabindex="0" role="region" aria-label="Таблица графика, листается вбок"><table class="sc"><thead><tr><th class="nm"></th>';const D1=[];
  for(let d=1;d<=n;d++){const w=scWd(ym,d),i=scDay(ym,d),bad=has&&!au&&i.W.some(x=>x!=='grd');D1.push(i);const inn='<small>'+WD2[w]+'</small>'+d;
   h+='<th class="'+(w===0||w===6?'we':'')+(ym+'-'+pad(d)===td?' now':'')+(bad?' bad':'')+(i.closed?' cl':'')+'"'+(bad?' title="'+esc(i.W.map(x=>SCW[x]).join(', '))+'"':'')+'>'+(ed?'<button data-act="sc" data-k="day" data-d="'+d+'" aria-label="'+d+' число: открыт или закрыт магазин">'+inn+'</button>':inn)+'</th>'}
  h+='<th class="hr">'+(au?'вых.':'часы')+'</th></tr></thead><tbody>';
  ps.forEach(p=>{let r='',of=0;for(let d=1;d<=n;d++){const cl=D1[d-1].closed;let v=scGet(ym,p.id,d);
    if(au){const lock=v==='V'||v==='B',o=!lock&&scOn(doc.w||{},p.id,d);if(o)of++;r+='<td class="'+(cl?'cl':'')+'">'+(lock?scTag(v):cl?'':'<button class="wo'+(o?' on':'')+'" data-act="sc" data-k="wish" data-p="'+esc(p.id)+'" data-d="'+d+'" aria-pressed="'+o+'" aria-label="'+esc(scShort(p))+', '+d+': выходной">'+(o?'В':'')+'</button>')+'</td>'}
-   else r+='<td class="'+(v?'':'of')+(cl?' cl':'')+'">'+(ed?'<button data-act="sc" data-k="cell" data-p="'+esc(p.id)+'" data-d="'+d+'" aria-label="'+esc(scShort(p))+', '+d+': '+(v?SH[v].n:'выходной')+'">'+(v?scTag(v):'')+'</button>':(v?scTag(v):''))+'</td>'}
+   else r+='<td class="'+(v?'':'of')+(cl?' cl':'')+(qq&&scOn(qq,p.id,d)?' qq':'')+'">'+(ed?'<button data-act="sc" data-k="cell" data-p="'+esc(p.id)+'" data-d="'+d+'" aria-label="'+esc(scShort(p))+', '+d+': '+(v?SH[v].n:'выходной')+'">'+(v?scTag(v):'')+'</button>':(v?scTag(v):''))+'</td>'}
   h+='<tr><th class="nm" scope="row">'+esc(scShort(p))+(p.dm?'<small>директор</small>':p.nov?'<small>неопытный</small>':'')+'</th>'+r+'<td class="hr">'+(au?of:scSum(ym,p.id).h)+'</td></tr>'});
  if(!au){h+='<tr class="gr"><th class="nm" scope="row">Охрана</th>';for(let d=1;d<=n;d++){const i=D1[d-1],m=i.guard?'✓':(has&&!i.closed?'нет':'');h+='<td class="'+(i.guard?'g':'')+'">'+(ed?'<button data-act="sc" data-k="grd" data-d="'+d+'" aria-pressed="'+i.guard+'" aria-label="Охрана, '+d+'">'+m+'</button>':m)+'</td>'}h+='<td class="hr"></td></tr>'}
  return h+'</tbody></table></div>'}
@@ -1449,19 +1452,20 @@ function scDaysView(ym,ed){const n=dim(ym),td=dstr(new Date()),has=scHas(ym);let
   h+='<div class="card scd'+(ds===td?' now':'')+'"><h3>'+d+' '+MGEN[+ym.slice(5)-1]+', '+WD2[w]+(ds===td?' · сегодня':'')+'</h3>'+(i.closed?'<p class="muted" style="margin:0">Магазин закрыт</p>':(ed?ps.map(p=>row(p,scGet(ym,p.id,d))).join(''):ps.filter(p=>scGet(ym,p.id,d)).map(p=>row(p,scGet(ym,p.id,d))).join('')+(offs.length&&has?'<p class="muted" style="margin:6px 0 0;font-size:14px">Выходной: '+esc(offs.map(scShort).join(', '))+'</p>':''))+
    (has?i.W.filter(x=>x!=='grd').map(x=>'<p class="scbad">'+SCW[x]+'</p>').join('')+'<p class="muted" style="margin:6px 0 0;font-size:14px">'+(i.guard?'Охрана есть':'Охраны нет')+'</p>':''))+'</div>'}
  return h}
+const phBtn=(t,cls)=>'<label class="btn '+cls+'" style="display:inline-flex">'+t+'<input type="file" accept="image/*" hidden data-ch="scPhoto"></label>';
 const scFile=(t,cls)=>'<label class="btn '+cls+'" style="display:inline-flex">'+t+'<input type="file" accept=".xlsx,.xlsm,.csv" hidden data-ch="scFile"></label>';
 function scPeopleUI(){return '<div class="card"><h3>Люди в графике</h3><p class="muted" style="margin:0 0 10px">Неопытный не может закрывать магазин без опытного. «Может воДМ»: заменяет директора в его выходной.</p>'+scPeople().filter(p=>!p.off).map((p,i,a)=>'<div class="scp"><div class="srow"><input class="grow" value="'+esc(p.name)+'" data-ch="scName" data-id="'+esc(p.id)+'" aria-label="Фамилия и имя"><button class="ib" data-act="sc" data-k="pup" data-p="'+esc(p.id)+'" aria-label="Поднять выше"'+(i?'':' disabled')+'>↑</button><button class="ib" data-act="sc" data-k="pdel" data-p="'+esc(p.id)+'" aria-label="Убрать из графика">×</button></div><div class="chips">'+[['nov','Неопытный'],['vd','Может воДМ'],['dm','Директор']].map(f=>'<button class="chip'+(p[f[0]]?' on':'')+'" data-act="sc" data-k="pf" data-p="'+esc(p.id)+'" data-v="'+f[0]+'" aria-pressed="'+!!p[f[0]]+'">'+f[1]+'</button>').join('')+'</div></div>').join('')+'<div class="srow"><input class="grow" id="scNew" placeholder="Фамилия Имя" aria-label="Новый человек"><button class="btn" data-act="sc" data-k="padd">Добавить</button></div></div>'}
 function secSched(){const ym=S.ui.ym,m=S.ui.scM||'',dr=scDraft(ym);scFix(ym);
- if(!scPeople().some(p=>!p.off)&&m!=='ppl')return monthNav()+'<div class="card"><h3>Графика пока нет</h3><p class="muted" style="margin:0 0 12px">Загрузи готовый график из файла Excel или начни с нуля: добавлю людей из приложения, а ты расставишь смены.</p><div class="row-gap">'+scFile('Загрузить из файла','')+'<button class="btn ghost" data-act="sc" data-k="seed">Начать с нуля</button></div></div>';
+ if(!scPeople().some(p=>!p.off)&&m!=='ppl')return monthNav()+'<div class="card"><h3>Графика пока нет</h3><p class="muted" style="margin:0 0 12px">Загрузи готовый график из файла Excel. Или нажми «Начать с нуля»: добавлю людей из приложения, и потом график можно будет собрать по фото, автоматически или вручную.</p><div class="row-gap">'+scFile('Загрузить из файла','')+'<button class="btn ghost" data-act="sc" data-k="seed">Начать с нуля</button></div></div>';
  const b=(k,t,on)=>'<button class="btn'+(on?'':' ghost')+'" data-act="sc" data-k="'+k+'">'+t+'</button>';
  let h=monthNav();
  if(m==='ppl')return h+'<div class="row-gap">'+b('done','Готово',1)+'</div>'+scPeopleUI();
  if(m==='auto')return h+'<div class="card"><h3>Автографик</h3><p class="muted" style="margin:0 0 10px">Нажимай на клетки и отмечай, кому какие выходные нужны. Потом я сам расставлю полные дни, первые смены и воДМ. У кого ничего не отмечено, поставлю 5 через 2.</p>'+scTable(ym,'auto')+'<div class="row-gap" style="margin-top:12px">'+b('make','Составить график',1)+b('wclr','Очистить выходные')+b('done','Назад')+'</div></div>'+scHours(ym,1);
  const ed=m==='edit'||!!dr,dv=S.ui.scV==='days';
- h+='<div class="card sctb"><div class="chips"><button class="chip'+(dv?'':' on')+'" data-act="sc" data-k="view" data-v="tab">Таблица</button><button class="chip'+(dv?' on':'')+'" data-act="sc" data-k="view" data-v="days">По дням</button></div><div class="row-gap">'+(dr?'':b(ed?'done':'edit',ed?'Готово':'Править',ed))+b('auto','Автографик')+(dr?'':b('ppl','Люди'))+'</div></div>';
- if(dr)h+='<div class="note"><b>Это черновик, его видишь только ты.</b> Можно поправить клетки и сохранить.<div class="row-gap" style="margin-top:8px">'+b('dsave','Сохранить график',1)+b('dnext','Другой вариант')+b('ddrop','Отменить')+'</div></div>';
+ h+='<div class="card sctb"><div class="chips"><button class="chip'+(dv?'':' on')+'" data-act="sc" data-k="view" data-v="tab">Таблица</button><button class="chip'+(dv?' on':'')+'" data-act="sc" data-k="view" data-v="days">По дням</button></div><div class="row-gap">'+(dr?'':b(ed?'done':'edit',ed?'Готово':'Править',ed))+b('auto','Автографик')+(dr?'':phBtn('По фото','ghost')+b('ppl','Люди'))+'</div></div>';
+ if(dr)h+='<div class="note"><b>Это черновик, его видишь только ты.</b> '+(dr.photo?'Сверь с фото. '+(Object.values(dr.q).some(r=>Object.keys(r).length)?'<b>Клетки в красной рамке прочитались неуверенно.</b> ':'')+'Нажми на клетку, чтобы исправить. Если остальные числа на другом фото, добавь его.':'Можно поправить клетки и сохранить.')+'<div class="row-gap" style="margin-top:8px">'+b('dsave','Сохранить график',1)+(dr.photo?phBtn('Ещё фото','ghost'):b('dnext','Другой вариант'))+b('ddrop','Отменить')+'</div></div>';
  else if(ed)h+='<div class="note">Нажми на клетку и выбери смену. Нажми на число сверху, если магазин в этот день закрыт. Охрана отмечается в нижней строке.</div>';
- if(!scHas(ym)&&!ed)h+='<div class="note">На этот месяц смен ещё нет. Нажми «Автографик», «Править» или загрузи файл.</div>';
+ if(!scHas(ym)&&!ed)h+='<div class="note">На этот месяц смен ещё нет. Нажми «По фото», «Автографик», «Править» или загрузи файл.</div>';
  h+=dv?scDaysView(ym,ed):'<div class="card">'+scTable(ym,ed?'edit':'')+'<div class="scl">'+SHK.map(k=>'<span>'+scTag(k)+SH[k].n+(SH[k].h?', '+SH[k].h+' ч':'')+'</span>').join('')+'</div></div>';
  h+=scWarn(ym)+scHours(ym);
  if(!dr)h+='<div class="card"><h3>Скачать</h3><div class="row-gap">'+b('png','Картинка для чата',1)+b('pdf','PDF для печати')+b('xls','Таблица Excel')+scFile('Загрузить из файла','ghost')+'</div></div>';
@@ -1478,14 +1482,14 @@ function scAct(d){const ym=S.ui.ym,k=d.k,ps=()=>clone(scPeople());
  if(k==='done'){S.ui.scM='';return scR()}
  if(k==='seed'){const l=getEmps().map(e=>({id:nid('p'),name:e.name,nov:false}));if(scPeopleSave(l)){S.ui.scM='ppl';scR()}return}
  if(k==='cell')return scPick(ym,d.p,+d.d);
- if(k==='day'){scPut({x:{[d.d]:scOn(scDoc(ym),'x',d.d)?0:1}},ym);return scR()}
- if(k==='grd'){scPut({g:{[d.d]:scOn(scDoc(ym),'g',d.d)?0:1}},ym);return scR()}
+ if(k==='day'){scPutGX(ym,'x',d.d);return scR()}
+ if(k==='grd'){scPutGX(ym,'g',d.d);return scR()}
  if(k==='wish'){scPut({w:{[d.p]:{[d.d]:scOn(scDoc(ym).w||{},d.p,d.d)?0:1}}},ym);return scR()}
  if(k==='wclr'){const w={};Object.keys(scDoc(ym).w||{}).forEach(p=>{w[p]={};Object.keys(scDoc(ym).w[p]).forEach(q=>{w[p][q]=0})});if(Object.keys(w).length)scPut({w},ym);return scR()}
  if(k==='auto'){S.ui.scDr=null;S.ui.scM='auto';return scR()}
  if(k==='make'||k==='dnext'){S.ui.scDr=null;S.ui.scDr={ym,c:scAuto(ym,Date.now())};S.ui.scM='';S.ui.scV='tab';render();return}
  if(k==='ddrop'){S.ui.scDr=null;return scR()}
- if(k==='dsave'){const c=S.ui.scDr.c,old=clone(scDoc(ym));S.ui.scDr=null;scPeople().filter(p=>p.off&&old.c&&old.c[p.id]).forEach(p=>{c[p.id]=old.c[p.id]});old.c=c;scReplace(ym,old);scR();toast('График сохранён');return}
+ if(k==='dsave'){const R0=S.ui.scDr,c=R0.c,old=clone(scDoc(ym));if(R0.g){old.g=R0.g;old.x=R0.x}S.ui.scDr=null;scPeople().filter(p=>p.off&&old.c&&old.c[p.id]).forEach(p=>{c[p.id]=old.c[p.id]});old.c=c;scReplace(ym,old);scR();toast('График сохранён');return}
  if(k==='pf'){const l=ps(),p=l.find(x=>x.id===d.p);p[d.v]=!p[d.v];if(d.v==='dm'&&p.dm){p.nov=false;p.vd=false}else if(p[d.v]&&d.v!=='dm')p.dm=false;scPeopleSave(l);return scR()}
  if(k==='pup'){const l=ps(),i=l.findIndex(x=>x.id===d.p);let j=i-1;while(j>=0&&l[j].off)j--;if(j>=0){const t=l[i];l[i]=l[j];l[j]=t;scPeopleSave(l)}return scR()}
  if(k==='pdel'){const l=ps(),p=l.find(x=>x.id===d.p);p.off=true;scPeopleSave(l);scR();toast('Убран из графика, прошлые смены остались');return}
@@ -1500,6 +1504,62 @@ function picOpen(title,cv,fn){cv.toBlob(b=>{if(!b){toast('Не удалось с
  const close=()=>{el.remove();URL.revokeObjectURL(url);document.removeEventListener('keydown',kd,true)},kd=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};document.addEventListener('keydown',kd,true);
  el.addEventListener('click',async e=>{if(e.target===el)return close();const v=(e.target.closest('[data-v]')||{dataset:{}}).dataset.v;if(v==='x')close();else if(v==='d'){try{await S.dl.save({filename:fn,data:b});toast('Картинка сохранена')}catch(_){toast('Не удалось сохранить файл')}}else if(v==='s'){try{await navigator.share({files:[file()]})}catch(x){if(!x||x.name!=='AbortError')toast('Не получилось отправить. Нажми «Скачать».')}}});
  document.body.appendChild(el)},'image/png')}
+/* --- график по фото: узнаём смены по цвету клеток, всё на самом телефоне --- */
+function phCls(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,s=mx?d/mx:0,v=mx/255;if(v<.22)return 'K';if(s<.17)return 'W';
+ let h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;
+ if(h>=322||h<14)return s>.7?'V':'-';if(h<22)return s>.5?'P':'-';if(h<48)return s<.35?'W':'P';if(h<67)return 'Y';if(h<165)return s<.3?'W':'1';if(h<222)return s<.3?'W':'D';if(h<262)return '2';return 'G'}
+function phH(q){const [x0,y0]=q[0],[x1,y1]=q[1],[x2,y2]=q[2],[x3,y3]=q[3],a=x1-x2,b=x3-x2,c=x0-x1+x2-x3,d=y1-y2,e=y3-y2,f=y0-y1+y2-y3,D=a*e-b*d||1e-9,g=(c*e-b*f)/D,h=(a*f-c*d)/D,A=x1-x0+g*x1,B=x3-x0+h*x3,C=y1-y0+g*y1,E=y3-y0+h*y3;return(u,v)=>{const w=g*u+h*v+1;return[(A*u+B*v+x0)/w,(C*u+E*v+y0)/w]}}
+function phCell(P,m,c,r,n,k,N,pad){const t={};let all=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++){const p=m((c+pad+(1-2*pad)*i/(N-1))/n,(r+pad+(1-2*pad)*j/(N-1))/k),x=p[0]|0,y=p[1]|0;if(x<0||y<0||x>=P.w||y>=P.h)continue;const q=P.cl[y*P.w+x];if(q==='K')continue;t[q]=(t[q]||0)+1;all++}
+ let b='',bn=0;for(const z in t)if(t[z]>bn){bn=t[z];b=z}return{b,s:all?bn/all:0}}
+const PHOK={'-':1,P:1,'1':1,'2':1,D:1,V:1};
+function phScore(P,q,n,k){const m=phH(q);let s=0;for(let r=0;r<k;r++)for(let c=0;c<n;c++){const o=phCell(P,m,c,r,n,k,5,.1);s+=PHOK[o.b]?o.s:0}return s/(n*k)}
+function phFit(P,q,n,k,z0){const RX=Math.max(2,Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])/n*z0),RY=Math.max(1.5,Math.min(Math.hypot(q[3][0]-q[0][0],q[3][1]-q[0][1]),Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]))/k*z0),R=1;let best=phScore(P,q,n,k),cur=q.map(p=>p.slice());const st=q.map(p=>p.slice());for(let s=R;s>=.12;s/=2)for(let it=0;it<6;it++){let ch=false;for(let i=0;i<4;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const t=cur.map(p=>p.slice());t[i][0]+=dx*s*RX;t[i][1]+=dy*s*RY;if(Math.abs(t[i][0]-st[i][0])>RX*1.5||Math.abs(t[i][1]-st[i][1])>RY*1.5)continue;const z=phScore(P,t,n,k);if(z>best+1e-6){best=z;cur=t;ch=true}}if(!ch)break}return{q:cur,s:best}}
+function phGuess(P,blue){const f=Math.max(1,Math.round(P.w/480)),W=Math.floor(P.w/f),H=Math.floor(P.h/f),m=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=P.cl[y*f*P.w+x*f];if(c==='-'||c==='P'||c==='1'||blue&&c==='D')m[y*W+x]=1}
+ const m0=m.slice();for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(m0[y*W+x]){let t=0;for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++)if(x+i>=0&&x+i<W&&y+j>=0&&y+j<H&&m0[(y+j)*W+x+i])t++;if(t<11)m[y*W+x]=0}
+ const dl=new Uint8Array(W*H);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(m[y*W+x]||m[y*W+x-1]||m[y*W+x+1]||m[(y-1)*W+x]||m[(y+1)*W+x])dl[y*W+x]=1;
+ const seen=new Uint8Array(W*H),all=[];for(let i=0;i<W*H;i++){if(!dl[i]||seen[i])continue;const q=[i],ct={'-':1,P:1,'1':1,D:1};seen[i]=1;let x0=W,x1=0,y0=H,y1=0;for(let a=0;a<q.length;a++){const p=q[a],x=p%W,y=(p/W)|0;if(m[p])ct[P.cl[y*f*P.w+x*f]]++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(const z of [x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W])if(z>=0&&z<W*H&&dl[z]&&!seen[z]){seen[z]=1;q.push(z)}}
+  const w=x1-x0,h=y1-y0,sc=Math.cbrt(ct['-']*ct.P*ct['1'])*(w>h*2.2?1:.15);if(q.length>W*H*.006)all.push({sc,q})}
+ return all.sort((a,b)=>b.sc-a.sc).slice(0,3).map(best=>{const e=[[1e9],[-1e9],[-1e9],[1e9]];best.q.forEach(p=>{if(!m[p])return;const x=p%W,y=(p/W)|0,a=x+y*2,b=x-y*2;if(a<e[0][0])e[0]=[a,x,y];if(b>e[1][0])e[1]=[b,x,y];if(a>e[2][0])e[2]=[a,x,y];if(b<e[3][0])e[3]=[b,x,y]});
+ return e.map(z=>[z[1]*f,z[2]*f])})}
+function phFind(P,k){let b=null;[...phGuess(P,false),...phGuess(P,true)].forEach(q=>{if(q[1][0]-q[0][0]<P.w*.2||q[2][0]-q[3][0]<P.w*.2)return;const o=phCols(P,q,k),m=phH(o.q),t={'-':0,P:0,'1':0};for(let r=0;r<k;r++)for(let c=0;c<o.n;c++){const z=phCell(P,m,c,r,o.n,k,5,.17).b;if(z in t)t[z]++}const mix=Math.min(t['-'],t.P,t['1'])/(o.n*k),v=o.s*(mix>.05?1:.5)+o.n*.002;if(!b||v>b.v)b={v,q:o.q,n:o.n,ok:o.s>.84&&mix>.02}});return b}
+function phCols(P,q,k){let b=null;for(let n=7;n<=31;n++){const o=phFit(P,q,n,k,.25),s=o.s-n*.0006;if(!b||s>b.v)b={v:s,s:o.s,n,q:o.q}}return b}
+async function phLoad(f){const u=URL.createObjectURL(f);try{const im=await cpImg(u);if(!im||!im.width)throw 0;const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,c.width,c.height);const d=g.getImageData(0,0,c.width,c.height).data,n=c.width*c.height,cl=new Array(n);for(let i=0;i<n;i++)cl[i]=phCls(d[i*4],d[i*4+1],d[i*4+2]);return{w:c.width,h:c.height,cv:c,cl}}finally{URL.revokeObjectURL(u)}}
+async function phOpen(file){const ps=scPeople().filter(p=>!p.off);if(!ps.length){toast('Сначала добавь людей: «Начать с нуля»');return}
+ toast('Ищу таблицу на фото…');await new Promise(r=>setTimeout(r,60));let P;try{P=await phLoad(file)}catch(e){toast('Не получилось открыть это фото');return}
+ const T={ym:S.ui.ym,row:ps.map(p=>p.id),a:1,b:dim(S.ui.ym),q:null};
+ const fd=phFind(P,ps.length),found=!!(fd&&fd.ok);let q=fd?fd.q:[[P.w*.3,P.h*.4],[P.w*.95,P.h*.4],[P.w*.95,P.h*.6],[P.w*.3,P.h*.6]];
+ if(found){const n=Math.min(fd.n,dim(T.ym));if(n<dim(T.ym)){if(scDraft(T.ym)&&scDraft(T.ym).photo){T.a=dim(T.ym)-n+1}else T.b=n}}
+ T.q=q;const el=document.createElement('div');el.className='cpov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','График по фото');
+ el.innerHTML='<div class="cpbox ph"><div class="cphd"><b>График по фото: '+mLabel(T.ym)+'</b><button class="ib" data-v="x" aria-label="Закрыть">×</button></div><p class="muted" style="margin:0">'+(found?'Сетка должна лечь на клетки со сменами.':'Таблицу сам не нашёл, поставь углы вручную.')+' Если сбилась, подвинь оранжевые точки в углы: от первого человека до последнего, без шапки и имён.</p><canvas aria-label="Фото с сеткой"></canvas><div class="phd"><span>Числа на фото</span><label>с<input type="number" inputmode="numeric" min="1" max="31" data-n="a"></label><label>по<input type="number" inputmode="numeric" min="1" max="31" data-n="b"></label></div><details><summary>Строки сверху вниз: <span class="phn"></span></summary><div class="phr"></div><button class="btn ghost" data-v="add">+ строка</button></details><button class="btn" data-v="go" style="min-height:48px">Распознать</button></div>';
+ const cv=el.querySelector('canvas'),g=cv.getContext('2d'),IN=k=>el.querySelector('[data-n='+k+']');
+ const rows=()=>{el.querySelector('.phn').textContent=T.row.map(i=>{const p=ps.find(x=>x.id===i);return p?scShort(p):'пропуск'}).join(', ');el.querySelector('.phr').innerHTML=T.row.map((id,i)=>'<div class="srow"><span class="muted">'+(i+1)+'</span><select class="grow" data-r="'+i+'" aria-label="Строка '+(i+1)+'"><option value="">Пропустить строку</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select><button class="ib" data-v="d'+i+'" aria-label="Убрать строку">×</button></div>').join('')};
+ let V,dg=null;const view=()=>{const xs=T.q.map(p=>p[0]),ys=T.q.map(p=>p[1]),w0=Math.max(...xs)-Math.min(...xs),x0=Math.max(0,Math.min(...xs)-w0*.09),x1=Math.min(P.w,Math.max(...xs)+w0*.09),w=x1-x0,h=Math.min(P.h,Math.max(w*.62,(Math.max(...ys)-Math.min(...ys))*1.6)),cy=(Math.max(...ys)+Math.min(...ys))/2;V={x:x0,y:Math.max(0,Math.min(P.h-h,cy-h/2)),w,h}};
+ const X=p=>[(p[0]-V.x)*cv.width/V.w,(p[1]-V.y)*cv.height/V.h];
+ const HD=()=>{const r=26*cv.width/(cv.clientWidth||360)*.75;return T.q.map((p,i)=>{const [x,y]=X(p);return[Math.max(20,Math.min(cv.width-20,x+(i===0||i===3?-r:r))),Math.max(20,Math.min(cv.height-20,y+(i<2?-r:r)))]})};
+ const draw=()=>{const W=cv.width,H=cv.height,n=T.b-T.a+1,k=T.row.length,u=W/(cv.clientWidth||360);g.fillStyle='#111';g.fillRect(0,0,W,H);g.drawImage(P.cv,V.x,V.y,V.w,V.h,0,0,W,H);if(n<1||k<1)return;const m=phH(T.q),L=(a,b,c,d)=>{const p=X(m(a,b)),q2=X(m(c,d));g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q2[0],q2[1]);g.stroke()};
+  [[4*u*.6,'rgba(0,0,0,.55)'],[1.6*u*.6,'#fff']].forEach(s=>{g.lineWidth=s[0];g.strokeStyle=s[1];for(let i=0;i<=n;i++)L(i/n,0,i/n,1);for(let i=0;i<=k;i++)L(0,i/k,1,i/k)});
+  g.textAlign='center';g.textBaseline='middle';g.font=F(700,10.5*u);for(let i=0;i<n;i++){const p=X(m((i+.5)/n,0)),y=p[1]-9*u;g.lineWidth=3*u;g.strokeStyle='#000';g.strokeText(String(T.a+i),p[0],y);g.fillStyle='#ffd166';g.fillText(String(T.a+i),p[0],y)}
+  HD().forEach((h,i)=>{const p=X(T.q[i]);g.strokeStyle='#ff8a1f';g.lineWidth=2.5*u;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(h[0],h[1]);g.stroke();g.fillStyle='#ff8a1f';g.beginPath();g.arc(h[0],h[1],11*u,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2*u;g.stroke()});
+  if(dg){const p=T.q[dg.i],R=58*u,lx=dg.i===0||dg.i===3?W-R-8*u:R+8*u,ly=dg.i<2?H-R-8*u:R+8*u,z=V.w/W*R/3;g.save();g.beginPath();g.arc(lx,ly,R,0,7);g.clip();g.fillStyle='#111';g.fillRect(lx-R,ly-R,2*R,2*R);g.drawImage(P.cv,p[0]-z,p[1]-z,2*z,2*z,lx-R,ly-R,2*R,2*R);g.strokeStyle='#ff8a1f';g.lineWidth=1.5*u;g.beginPath();g.moveTo(lx-R,ly);g.lineTo(lx+R,ly);g.moveTo(lx,ly-R);g.lineTo(lx,ly+R);g.stroke();g.restore();g.strokeStyle='#fff';g.lineWidth=3*u;g.beginPath();g.arc(lx,ly,R,0,7);g.stroke()}};
+ const size=()=>{const w=cv.clientWidth||340,r=Math.min(3,window.devicePixelRatio||1);cv.width=w*r;cv.height=Math.round(w*r*V.h/V.w);draw()};
+ const at=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)*cv.width/b.width,(e.clientY-b.top)*cv.height/b.height]};
+ cv.addEventListener('pointerdown',e=>{const p=at(e),u=cv.width/cv.clientWidth;let b=-1,bd=44*u;HD().concat(T.q.map(X)).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=i%4}});if(b<0)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}dg={i:b,p,q:T.q[b].slice()};draw()});
+ cv.addEventListener('pointermove',e=>{if(!dg)return;const p=at(e);T.q[dg.i]=[Math.max(0,Math.min(P.w-1,dg.q[0]+(p[0]-dg.p[0])*V.w/cv.width*.7)),Math.max(0,Math.min(P.h-1,dg.q[1]+(p[1]-dg.p[1])*V.h/cv.height*.7))];draw()});
+ ['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>{if(dg){dg=null;view();size()}}));
+ const close=()=>{el.remove();window.removeEventListener('resize',size);document.removeEventListener('keydown',kd,true)},kd=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};document.addEventListener('keydown',kd,true);window.addEventListener('resize',size);
+ el.addEventListener('input',e=>{const t=e.target;if(t.dataset.n){T[t.dataset.n]=Math.max(1,Math.min(dim(T.ym),Math.round(+t.value)||1));draw()}if(t.dataset.r!=null){T.row[+t.dataset.r]=t.value;rows();draw()}});
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;if(v==='x')return close();if(v==='add'){T.row.push('');rows();return draw()}if(v[0]==='d'){T.row.splice(+v.slice(1),1);rows();return draw()}
+  if(v==='go'){const used=T.row.filter(Boolean);if(T.b<T.a||!used.length){toast('Проверь числа и строки');return}if(new Set(used).size!==used.length){toast('Один человек выбран в двух строках');return}
+   b.disabled=true;b.textContent='Распознаю…';setTimeout(()=>{const o=phRead(P,T);close();phApply(T,o)},40)}});
+ document.body.appendChild(el);IN('a').value=T.a;IN('b').value=T.b;rows();view();size();const tq=$('#toast');if(tq)tq.classList.remove('on')}
+function phRead(P,T){const n=T.b-T.a+1,k=T.row.length,q=phFit(P,T.q,n,k,.2).q,m=phH(q),c={},w={},gd={};
+ T.row.forEach((id,r)=>{if(!id)return;c[id]={};w[id]={};for(let i=0;i<n;i++){const o=phCell(P,m,i,r,n,k,9,.17),ok=PHOK[o.b]&&o.s>=.62;c[id][T.a+i]=o.b==='-'||!PHOK[o.b]?'':o.b;if(!ok)w[id][T.a+i]=1}});
+ for(let i=0;i<n;i++){const o=phCell(P,m,i,k,n,k,7,.25);gd[T.a+i]=o.b==='G'?1:0}return{c,w,g:gd}}
+function phApply(T,o){const ym=T.ym,old=scDraft(ym),doc=scDoc(ym),d=old&&old.photo?old:{ym,photo:1,c:clone(doc.c||{}),g:clone(doc.g||{}),x:clone(doc.x||{}),q:{}};let bad=0;
+ Object.keys(o.c).forEach(p=>{d.c[p]=Object.assign({},d.c[p],o.c[p]);d.q[p]=Object.assign({},d.q[p]);Object.keys(o.c[p]).forEach(k=>{if(o.w[p][k]){d.q[p][k]=1;bad++}else delete d.q[p][k]})});Object.assign(d.g,o.g);
+ for(let k=T.a;k<=T.b;k++)d.x[k]=Object.values(d.c).some(r=>SH[r&&r[k]])?0:1;
+ S.ui.scDr=d;S.ui.scM='';S.ui.scV='tab';scX={ym:'',x:0};render();window.scrollTo(0,0);toast('Готово: '+T.a+'–'+T.b+' число'+(bad?', проверь клеток: '+bad:''))}
 /* --- рисование --- */
 function scCanvas(ym,pdf){const n=dim(ym),ps=scList(ym),W=2480,L=60,nw=330,sw=[100,100,100],cw=(W-2*L-nw-300)/n,rh=pdf?Math.min(120,900/ps.length):84,top=190,hh=92,gh=58,by=top+hh+rh*ps.length+gh,H=pdf?Math.round(W*595/842):by+130;
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);

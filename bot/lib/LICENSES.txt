@@ -1,0 +1,1 @@
+resvg-wasm: MPL-2.0, https://github.com/yisibl/resvg-js. Fonts: Inter (OFL 1.1), Liberation Sans (OFL 1.1).

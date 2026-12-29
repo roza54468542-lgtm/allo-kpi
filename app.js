@@ -1,4 +1,4 @@
-const APP_VER='v67';
+const APP_VER='v68';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -68,7 +68,7 @@ const DEF_KPIS=[
  {id:'vuso',name:'Страховка ВУСО',group:'Страхование',kind:'sum'}];
 const NOW0=new Date();
 const S={db:null,dl:null,err:null,loaded:{cfg:false,emps:false,kpis:false,plans:false,entries:false},
- cfg:{},reports:{},rep:null,zones:[],notes:[],sched:{},schS:{},emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
+ cfg:{},reports:{},rep:null,zones:[],notes:[],sched:{},schS:{},tasks:[],tdone:{},botu:[],emps:[],kpis:[],plans:{},entries:{},srv:{},srvPlans:{},demo:false,demoData:null,
  unlocked:false,buf:'',lstep:'enter',first:'',lerr:'',remember:true,arm:null,dirty:false,user:null,authReady:false,authBusy:false,
  ui:{zEdit:false,zSel:null,tab:'home',mode:'month',ym:ymOf(NOW0),date:dstr(NOW0),emp:null,eEmp:null,chip:null,set:null,planYm:ymOf(NOW0),planScope:'store',pinMsg:''},
  skin:ls.get('akpi-skin')||'auto'};
@@ -258,6 +258,10 @@ async function initDb(db){
  db.collection('reports').where('month','>=',addMonth(ymOf(new Date()),-7)).onSnapshot(q=>{const m={};q.docs.forEach(d=>{m[d.id]=d.data()});S.reports=m;rr()},e=>diag('reports',e));
  db.collection('zones').onSnapshot(q=>{if(zd)return;S.zones=q.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.ui.tab==='zones'&&$('#zsvg')&&!S.dirty){zRefresh();zFull()}else rr()},e=>diag('zones',e));
  db.collection('sched').onSnapshot(q=>{const m={},sv={};q.docs.forEach(d=>{m[d.id]=d.data();sv[d.id]=1});S.sched=m;S.schS=sv;if(S.ui.tab==='home'||(S.ui.tab==='set'&&['sched','walk'].includes(S.ui.set)))rr()},e=>diag('sched',e));
+ const tkr=()=>{if(!S.ui.tkE&&(S.ui.tab==='home'||(S.ui.tab==='set'&&['tasks','bot'].includes(S.ui.set))))rr()};
+ db.collection('tasks').onSnapshot(q=>{S.tasks=q.docs.map(d=>Object.assign({id:d.id},d.data()));tkr()},e=>diag('tasks',e));
+ {const t=dstr(new Date());db.doc('tdone/'+t).onSnapshot(s=>{if(s.exists)S.tdone[t]=Object.assign({},s.data());else delete S.tdone[t];tkr()},e=>diag('tdone',e))}
+ db.collection('botusers').onSnapshot(q=>{S.botu=q.docs.map(d=>Object.assign({id:d.id},d.data()));tkr()},e=>diag('bot',e));
  db.collection('notes').onSnapshot(q=>{S.notes=q.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.ui.tab==='set'&&S.ui.set==='walk')rr();},e=>diag('notes',e));
  const start=addMonth(ymOf(new Date()),-7);
  db.collection('entries').where('month','>=',start).onSnapshot(q=>{const m={},sv={};
@@ -287,7 +291,7 @@ function buildDemo(){
  const WHO={'Іван':'de0','Артем':'de1','Ілля':'de2','Ян':'de3'};const scene=PLAN_SCENE.map(ps=>({id:zid(ps.k),pk:ps.k,kind:'obj',t:ps.t,name:ps.name,pts:areaPts(ps.r),emp:'',fill:ps.fill}));
  const zones=scene.concat(PLAN_AREAS.map(pa=>({id:zaid(pa.k),pk:pa.k,kind:'zone',name:pa.name,pts:areaPts(pa.r),emp:WHO[pa.who]})).concat(PLAN_ZONES.map(pz=>({id:zid(pz.k),pk:pz.k,kind:'obj',t:'furn',name:pz.name,pts:pz.pts.slice(),emp:''}))));
  emps.forEach((e,i)=>{e.zcol=i});
- return{emps,kpis,plans,entries,zones,notes:[],sched:{},cfg:{storeName:'Демо'}}}
+ return{emps,kpis,plans,entries,zones,notes:[],sched:{},tasks:[],tdone:{},cfg:{storeName:'Демо'}}}
 
 /* ================= small ui parts ================= */
 const ICON={
@@ -297,6 +301,9 @@ const ICON={
  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c3 .2 5 2.2 5 5.8"/>',
  zones:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
  kpi:'<path d="M5 20V11M12 20V4M19 20v-6"/>',plan:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/>',look:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 0 1 0 17z"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ bell:'<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5h4"/>',
+ send:'<path d="M20.5 4L3.5 11l5.5 2.2L17 7.5l-5.6 7.2 5.8 4.3z"/>',
+ photo:'<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
  plan2:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3M14 14h2M8 17h3"/>',
  check:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6.5"/>',
  set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
@@ -333,7 +340,7 @@ function viewHome(){
  const periodTxt=mode==='day'?dLabel(date):(cs[0].c.passed>0?'день '+cs[0].c.passed+' из '+cs[0].c.last:(ym>ymOf(new Date())?'месяц ещё не начался':'нет данных'));
  h+='<div class="card hero">'+donut(overall,ost)+'<div><h2>Магазин, '+(mode==='day'?'за день':'за месяц')+'</h2><p class="muted">'+periodTxt+'</p>'+
   '<p>'+pill(ost)+(mode==='month'&&fo!=null?' <span class="muted">прогноз к концу месяца '+pc(fo)+'</span>':'')+'</p></div></div>';
- h+=scHome();
+ h+=tkHome()+scHome();
  if(!withPlan.length)h+='<div class="note">Планы на этот период не заданы, поэтому проценты и цвета не считаются. '+goSet('plans','Задать планы')+'</div>';
  else if(!anyData)h+='<div class="note">Данных за период пока нет. Внеси продажи кнопкой «+» или в Настройки → Ввод данных.</div>';
  // kpi cards by group
@@ -471,13 +478,13 @@ function enterRow(k,eid,date,ym){
  return '<div class="erow"><div class="en"><b>'+esc(k.name)+'</b><small>'+(c.plan>0?'план дня '+fmt(c.plan)+' · ':'')+'за месяц '+fmt(m.fact)+(m.plan>0?' из '+fmt(m.plan):'')+'</small></div>'+
   '<div class="stp"><button class="ib" data-act="step" data-k="'+k.id+'" data-d="-1" aria-label="Минус">−</button><input inputmode="numeric" data-ch="ent" data-k="'+k.id+'" value="'+v+'" aria-label="'+esc(k.name)+'"><button class="ib" data-act="step" data-k="'+k.id+'" data-d="1" aria-label="Плюс">+</button></div></div>'}
 
-const SETS=[['entry','Ввод данных','Продажи за день и загрузка отчёта','enter'],['walk','Чек-лист зон','Утренний обход и замечания','check'],['sched','График','Смены, часы, автографик','plan2'],['staff','Сотрудники','Состав, фото, архив','people'],['kpis','Показатели','Названия, группы, тип','kpi'],['plans','Планы','На месяц и на день','plan'],['look','Оформление','Тема и внешний вид','look'],['access','Доступ','Аккаунт и выход','lock']];
+const SETS=[['entry','Ввод данных','Продажи за день и загрузка отчёта','enter'],['walk','Чек-лист зон','Утренний обход и замечания','check'],['sched','График','Смены, часы, автографик','plan2'],['tasks','Дела и напоминания','Обязательные дела на день','bell'],['bot','Бот в Telegram','Кому открыт доступ','send'],['staff','Сотрудники','Состав, фото, архив','people'],['kpis','Показатели','Названия, группы, тип','kpi'],['plans','Планы','На месяц и на день','plan'],['look','Оформление','Тема и внешний вид','look'],['access','Доступ','Аккаунт и выход','lock']];
 function viewSettings(){
  const wide=!!(window.matchMedia&&window.matchMedia('(min-width:900px)').matches);
  let cur=S.ui.set;if(!SETS.find(x=>x[0]===cur))cur=wide?'entry':null;
  const menu='<nav class="setmenu" aria-label="Настройки">'+SETS.map(x=>'<button class="setrow'+(cur===x[0]?' on':'')+'" data-act="goset" data-v="'+x[0]+'"><span class="mi">'+svgI(x[3])+'</span><span class="mt"><b>'+x[1]+'</b><small>'+x[2]+'</small></span><span class="chev" aria-hidden="true">›</span></button>').join('')+'<p class="muted setver">Показатели · версия '+APP_VER+'</p></nav>';
  let main='';
- if(cur){const T=SETS.find(x=>x[0]===cur);main='<section class="setmain"><button class="setback" data-act="goset" data-v="">‹ Настройки</button><h2 class="seth">'+T[1]+'</h2>'+({entry:viewEnter,walk:secWalk,sched:secSched,staff:secStaff,kpis:secKpis,plans:secPlans,look:secLook,access:secAccess}[cur])()+'</section>'}
+ if(cur){const T=SETS.find(x=>x[0]===cur);main='<section class="setmain"><button class="setback" data-act="goset" data-v="">‹ Настройки</button><h2 class="seth">'+T[1]+'</h2>'+({entry:viewEnter,walk:secWalk,sched:secSched,tasks:secTasks,bot:secBot,staff:secStaff,kpis:secKpis,plans:secPlans,look:secLook,access:secAccess}[cur])()+'</section>'}
  return (S.demo?'<div class="note">Это пример. Изменения здесь не попадают в твою базу. <button class="btn ghost" data-act="demo" data-v="0">Выйти из примера</button></div>':'')+'<div class="setgrid'+(cur?' open':'')+'">'+menu+main+'</div>'}
 /* ================= утренний обход (чек-лист зон) ================= */
 const WK_TPL=['Протереть пыль','Выставить товар','Поправить ценники','Навести порядок','Пополнить товар','Убрать лишнее'];
@@ -521,7 +528,7 @@ function secWalk(){
   '<div class="card"><h3>Список на сегодня'+(open?' · '+open:'')+'</h3>';
  if(!groups.length)h+='<p class="muted" style="margin:0">Замечаний пока нет.</p>';
  groups.forEach(g=>{h+='<div class="wkg" style="--c:'+g.col+'"><div class="wkgh"><i class="zdot" style="background:'+g.col+'"></i><b>'+esc(g.name)+'</b>'+(scOffTxt(g.id)?'<span class="wkoff">'+scOffTxt(g.id)+'</span>':'')+'<span class="muted">'+g.list.filter(n=>!n.done).length+'</span></div>'+
-  g.list.map(n=>{const a=wkAge(n);if(S.ui.nEd&&S.ui.nEd.id===n.id)return wkEditUI(n);return '<div class="wki'+(n.done?' done':'')+'"><button class="wkc" data-act="nDone" data-id="'+esc(n.id)+'" aria-pressed="'+(n.done?'true':'false')+'" aria-label="Отметить как сделанное">'+(n.done?'✓':'')+'</button><button class="wkt" data-act="nEdit" data-id="'+esc(n.id)+'" title="Изменить">'+(n.zone||n.title?'<b'+(n.title?'':' data-znp="'+esc(n.zone)+'"')+'>'+esc(wkNm(n)?wkNm(n)+': ':'')+'</b>':'')+esc(n.text)+(a>0&&!n.done?' <small class="wkage">висит '+a+' дн.</small>':'')+'<svg class="wkpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button><button class="ib" data-act="nDel" data-id="'+esc(n.id)+'" aria-label="Удалить замечание">×</button></div>'}).join('')+'</div>'});
+  g.list.map(n=>{const a=wkAge(n);if(S.ui.nEd&&S.ui.nEd.id===n.id)return wkEditUI(n);return '<div class="wki'+(n.done?' done':'')+'"><button class="wkc" data-act="nDone" data-id="'+esc(n.id)+'" aria-pressed="'+(n.done?'true':'false')+'" aria-label="Отметить как сделанное">'+(n.done?'✓':'')+'</button><button class="wkt" data-act="nEdit" data-id="'+esc(n.id)+'" title="Изменить">'+(n.zone||n.title?'<b'+(n.title?'':' data-znp="'+esc(n.zone)+'"')+'>'+esc(wkNm(n)?wkNm(n)+': ':'')+'</b>':'')+esc(n.text)+(a>0&&!n.done?' <small class="wkage">висит '+a+' дн.</small>':'')+'<svg class="wkpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button>'+(n.done?'':npBtn(n))+'<button class="ib" data-act="nDel" data-id="'+esc(n.id)+'" aria-label="Удалить замечание">×</button></div>'}).join('')+'</div>'});
  h+='<div class="row-gap" style="margin-top:12px"><button class="btn" data-act="nPdf">Скачать PDF</button><button class="btn ghost" data-act="nJpg">Скачать картинкой JPEG</button></div></div>';
  return h}
 function wkAdd(){const txt=String(S.ui.nTxt||'').trim();
@@ -723,13 +730,16 @@ function act(a,t){
    if(k==='r'||!ZSH[k]){z.pts=rectPts(bx);delete z.rs;delete z.shape}else{const r=zBuild(k,bx,ZSH[k].a,ZSH[k].b);z.shape={t:k,a:r.a,b:r.b};z.rs=r.rs;z.pts=rectPts(bx)}
    saveZone(z);zFull();{const pn=$('#zpanels');if(pn)pn.innerHTML=zPanels()}toast(z.rs?'Тяни круглую точку внутри угла, чтобы менять толщину':'Снова прямоугольник');return}
   case 'sc':scAct(d);return;
+  case 'tk':tkAct(d);return;
+  case 'botu':botuAct(d);return;
+  case 'nphShow':npShow(d.id);return;
   case 'zNameOk':return;
   case 'zLst':{const wideZ=!!(window.matchMedia&&window.matchMedia('(min-width:900px)').matches);S.ui.zLst=!(S.ui.zLst==null?wideZ:S.ui.zLst);if(!zRefresh()){S._keep=true;render()}return}
   case 'nPick':S.ui.nZone=d.id;S._keep=true;render();return;
   case 'nTpl':{const t=WK_TPL[+d.v]||'';const cur=String(S.ui.nTxt||'').trim();S.ui.nTxt=cur?cur+', '+t.charAt(0).toLowerCase()+t.slice(1):t;const i=$('#nTxt');if(i){i.value=S.ui.nTxt;try{i.focus()}catch(_){}}return}
   case 'nAdd':{const i=$('#nTxt');if(i)S.ui.nTxt=i.value;wkAdd();return}
   case 'nDone':{const n=(D().notes||[]).find(x=>x.id===d.id);if(!n)return;n.done=!n.done;n.doneD=n.done?wkToday():'';saveNote(n);S._keep=true;render();return}
-  case 'nDel':{const dd=D();dd.notes=(dd.notes||[]).filter(x=>x.id!==d.id);if(!S.demo)S.notes=dd.notes;delNoteDb(d.id);S._keep=true;render();toast('Удалено');return}
+  case 'nDel':{const dd=D(),o=(dd.notes||[]).find(x=>x.id===d.id);if(o&&o.ph)npDel(o.id);dd.notes=(dd.notes||[]).filter(x=>x.id!==d.id);if(!S.demo)S.notes=dd.notes;delNoteDb(d.id);S._keep=true;render();toast('Удалено');return}
   case 'nEdit':{const n=(D().notes||[]).find(x=>x.id===d.id);if(!n)return;S.ui.nEd={id:n.id,title:wkNm(n),text:n.text||''};S._keep=true;render();const i=$('#nEdT');if(i)try{i.focus();i.select()}catch(_){}return}
   case 'nEdOk':wkEdSave();return;
   case 'nEdNo':S.ui.nEd=null;S._keep=true;render();return;
@@ -756,6 +766,8 @@ function ch(a,t){
   case 'repEmp':if(S.rep)S.rep.empMap[+d.i]=t.value;return;
   case 'repCol':if(S.rep)S.rep.colMap[+d.i]=t.value;return;
   case 'zName':{const z=getZones().find(q=>q.id===d.id);if(!z)return;{const nm=t.value.trim()||(isZone(z)?'Новая зона':((PLAN_ZONES.find(q=>q.k===z.pk)||PLAN_SCENE.find(q=>q.k===z.pk)||{}).name||'Объект'));if(nm===z.name)return;z.name=nm}saveZone(z);t.value=zNamed(z);zNameSync(z);if(!zImgOn())zFull();toast('Название сохранено');return}
+  case 'nPhoto':{const f=t.files&&t.files[0];t.value='';if(f)npAdd(t.dataset.id,f);return}
+  case 'botPid':{const u=(S.botu||[]).find(x=>x.id===t.dataset.id);if(u&&live()){u.pid=t.value;const v=t.value;qWrite('botusers/'+u.id,()=>S.db.doc('botusers/'+u.id).update({pid:v}));toast('Сохранено')}return}
   case 'scPhoto':{const f=t.files&&t.files[0];t.value='';if(f)phOpen(f);return}
   case 'scFile':{const f=t.files&&t.files[0];t.value='';if(f)scLoad(f);return}
   case 'scName':{const l=clone(scPeople()),p=l.find(x=>x.id===t.dataset.id),v=t.value.trim();if(p&&v){p.name=v;scPeopleSave(l);toast('Сохранено')}else if(p)t.value=p.name;return}
@@ -1585,7 +1597,7 @@ function phApply(T,o){const ids=T.row.filter(Boolean),L=clone(scPeople()).concat
 const UAM=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'],UAW=['нд','пн','вт','ср','чт','пт','сб'];
 const SCP={P:'#e8a33d','1':'#35a22f','2':'#7070c9',D:'#42b4f0',Z:'#c3cbe6',V:'#d93a2e',B:'#b98d63',off:'#e07a9f',we:'#93d96c',wd:'#f3ee8f',nm:'#f2ea1e',gd:'#a84fe0'};
 /* картинка в стиле рабочей таблицы: прямоугольные клетки, те же цвета и подписи */
-function scCanvas(ym,pdf){const n=dim(ym),ps=scList(ym),doc=scDoc(ym),A=(s,it=1,b=700)=>(it?'italic ':'')+b+' '+s+'px Arial, "Liberation Sans", sans-serif';
+function scCanvas(ym,pdf){const n=dim(ym),ps=scList(ym),doc=scGX(ym),A=(s,it=1,b=700)=>(it?'italic ':'')+b+' '+s+'px Arial, "Liberation Sans", sans-serif';
  const used={};ps.forEach(p=>{for(let d=1;d<=n;d++)used[scGet(ym,p.id,d)]=1});
  const lg=[['1','1','з 09:00 до 17:00'],['2','2','з 11:00 до 19:00'],['P','П','Повний день'],['V','В','Відпустка'],['D','','воДМ']];if(used.E)lg.push(['E','П','Повний день, воДМ з 17:00']);if(used.B)lg.push(['B','Б','Лікарняний']);lg.push(['Z','З','Заміна']);
  const hn=ps.some(p=>p.num),hp=ps.some(p=>p.pos||p.dm),L=24,nw=370,qw=hn?130:0,sw=hp?120:0,cw=94,hw=120,x0=L+nw+qw+sw,W=x0+n*cw+hw+L,H0=pdf?Math.round(W*595/842):0;
@@ -1664,6 +1676,67 @@ const scCode=(o,p)=>{const v=((o.doc.c||{})[p]||{})[o.d];return SH[v]?v:''};
 function scOffTxt(eid){const o=scToday();if(!o||!eid)return '';const p=scPeople().find(q=>{if(q.off)return false;const e=scEmp(q);return e&&e.id===eid});if(!p)return '';const v=scCode(o,p.id);return v&&SH[v].h?'':v==='V'?'в отпуске':v==='B'?'на больничном':'сегодня выходной'}
 function scHome(){const o=scToday();if(!o)return '';const dr=S.ui.scDr;S.ui.scDr=null;const i=scDay(o.ym,o.d),F1=scFirst(o.ym,o.d);S.ui.scDr=dr;
  return '<div class="card"><div class="schm"><h3>Сегодня в смене</h3><button class="btn ghost" data-act="goset" data-v="sched">График</button></div>'+(i.closed?'<p class="muted" style="margin:0">Магазин закрыт</p>':i.on.length?i.on.map(x=>'<div class="scdr">'+scTag(x.v,1)+'<span class="scdn">'+esc(scShort(x.p))+'</span><span class="muted">'+scRole(x.v)+SH[x.v].a+'–'+SH[x.v].b+'</span></div>').join(''):'<p class="muted" style="margin:0">Никто не записан</p>')+(F1.length?'<p class="muted" style="margin:6px 0 0;font-size:14px">Может уйти в первую: '+esc(F1.slice(0,2).map(scFTxt).join(', '))+'</p>':'')+i.W.map(w=>'<p class="scbad'+'">'+SCW[w]+'</p>').join('')+'</div>'}
+/* ================= дела и напоминания ================= */
+const TK_PRE=[{name:'Позвонить на охрану',time:'09:00',rep:'day',cond:'noguard'},{name:'Утренний обход',time:'09:30',rep:'day',cond:''},{name:'Посчитать кассу',time:'18:40',rep:'day',cond:''}];
+const TKR={day:'Каждый день',week:'По дням недели',month:'По числам месяца',once:'Один раз'},TKC={'':'Всегда',noguard:'Только когда охранника нет в графике',guard:'Только когда охранник есть в графике'};
+// охрана в этот день: true/false, а если графика на месяц нет, то null
+function tkGuard(ds){const ym=ds.slice(0,7),doc=scDoc(ym);if(!doc.c||!Object.values(doc.c).some(r=>r&&Object.values(r).some(v=>SH[v])))return null;if(scOn(doc,'x',+ds.slice(8)))return null;return scOn(doc,'g',+ds.slice(8))}
+function tkDue(t,ds){if(!t||t.on===false||!t.name)return false;const ym=ds.slice(0,7),d=+ds.slice(8);
+ if(t.cond){const g=tkGuard(ds);if(g==null||(t.cond==='guard')!==g)return false}
+ if(t.rep==='week')return(t.wd||[]).indexOf(scWd(ym,d))>=0;
+ if(t.rep==='month'){const l=dim(ym);return(t.md||[]).some(x=>Math.min(+x,l)===d)}
+ if(t.rep==='once')return !!t.date&&t.date<=ds&&(!t.fin||t.fin===ds);
+ return true}
+const tkDay=ds=>(D().tasks||[]).filter(t=>tkDue(t,ds)).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||''))||String(a.name).localeCompare(String(b.name)));
+const tkIsDone=(t,ds)=>((D().tdone||{})[ds]||{})[t.id];
+function tkSave(t){if(live()){const b=clone(t);delete b.id;qWrite('tasks/'+t.id,()=>S.db.doc('tasks/'+t.id).set(b))}}
+function tkMark(id,ds,by,on){const dd=D(),t=(dd.tasks||[]).find(x=>x.id===id);if(!t)return;dd.tdone=dd.tdone||{};const had=dd.tdone[ds],doc=dd.tdone[ds]=clone(had||{});
+ if(on)doc[id]={t:Date.now(),by:by||''};else doc[id]=0;if(t.rep==='once'){if(on)t.fin=ds;else delete t.fin;tkSave(t)}
+ if(live())qWrite('tdone/'+ds,()=>had?S.db.doc('tdone/'+ds).update({[id]:doc[id]}):S.db.doc('tdone/'+ds).set(clone(dd.tdone[ds])))}
+function tkWhen(t){const r=t.rep==='week'?(t.wd||[]).slice().sort((a,b)=>(a||7)-(b||7)).map(x=>WD2[x]).join(', '):t.rep==='month'?'числа: '+(t.md||[]).join(', '):t.rep==='once'?(t.date?dLabel(t.date):'дата не выбрана'):'каждый день';return(t.time||'без времени')+', '+r+(t.cond==='noguard'?', если нет охранника':t.cond==='guard'?', если есть охранник':'')}
+function tkRow(t,ds){const x=tkIsDone(t,ds);return '<div class="wki'+(x?' done':'')+'"><button class="wkc" data-act="tk" data-k="done" data-id="'+esc(t.id)+'" aria-pressed="'+!!x+'" aria-label="Сделано: '+esc(t.name)+'">'+(x?'✓':'')+'</button><div class="wkt"><b>'+esc(t.time||'')+'</b> '+esc(t.name)+(t.rep==='once'&&t.date<ds&&!x?' <small class="wkage">с '+dLabel(t.date)+'</small>':'')+(t.note?'<small class="muted" style="display:block">'+esc(t.note)+'</small>':'')+(x&&x.by?'<small class="muted" style="display:block">отметил '+esc(x.by)+'</small>':'')+'</div>'+(t.phone&&!x?'<a class="btn ghost tkph" href="tel:'+esc(String(t.phone).replace(/[^\d+]/g,''))+'">Позвонить</a>':'')+'</div>'}
+function tkHome(){const ds=dstr(new Date()),l=tkDay(ds);if(!l.length)return '';const left=l.filter(t=>!tkIsDone(t,ds)).length;return '<div class="card"><div class="schm"><h3>Дела на сегодня'+(left?' · '+left:'')+'</h3><button class="btn ghost" data-act="goset" data-v="tasks">Настроить</button></div>'+l.map(t=>tkRow(t,ds)).join('')+'</div>'}
+function tkForm(){const t=S.ui.tkE,F1=(l,b)=>'<label class="tkf"><span>'+l+'</span>'+b+'</label>',ch=(k,v,l,on)=>'<button class="chip'+(on?' on':'')+'" data-act="tk" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+!!on+'">'+l+'</button>';
+ return '<div class="card"><h3>'+(t.id?'Изменить дело':'Новое дело')+'</h3>'+F1('Что сделать','<input data-tk="name" maxlength="80" value="'+esc(t.name||'')+'" placeholder="Например: посчитать кассу">')+F1('Во сколько напомнить','<input type="time" data-tk="time" value="'+esc(t.time||'')+'">')+
+  '<div class="tkf"><span>Как часто</span><div class="chips">'+Object.keys(TKR).map(k=>ch('rep',k,TKR[k],t.rep===k)).join('')+'</div></div>'+
+  (t.rep==='week'?'<div class="tkf"><span>Дни недели</span><div class="chips">'+[1,2,3,4,5,6,0].map(d=>ch('wd',d,WD2[d],(t.wd||[]).indexOf(d)>=0)).join('')+'</div></div>':'')+
+  (t.rep==='month'?F1('Числа через запятую','<input data-tk="md" inputmode="text" value="'+esc((t.md||[]).join(', '))+'" placeholder="1, 15">'):'')+
+  (t.rep==='once'?F1('Дата','<input type="date" data-tk="date" value="'+esc(t.date||'')+'">'):'')+
+  '<div class="tkf"><span>Связь с охраной в графике</span><div class="chips">'+Object.keys(TKC).map(k=>ch('cond',k,TKC[k],(t.cond||'')===k)).join('')+'</div></div>'+
+  F1('Телефон, если нужно позвонить','<input data-tk="phone" type="tel" maxlength="20" value="'+esc(t.phone||'')+'" placeholder="Необязательно">')+F1('Заметка','<input data-tk="note" maxlength="200" value="'+esc(t.note||'')+'" placeholder="Необязательно">')+
+  '<div class="row-gap" style="margin-top:12px"><button class="btn" data-act="tk" data-k="save">Сохранить</button><button class="btn ghost" data-act="tk" data-k="no">Отмена</button>'+(t.id?'<button class="btn ghost" data-act="tk" data-k="del">Удалить</button>':'')+'</div></div>'}
+function secTasks(){if(S.ui.tkE)return tkForm();const l=(D().tasks||[]).slice().sort((a,b)=>String(a.time||'').localeCompare(String(b.time||''))),ds=dstr(new Date()),td=tkDay(ds),pre=TK_PRE.map((p,i)=>[p,i]).filter(x=>!l.some(t=>normName(t.name)===normName(x[0].name)));
+ return (td.length?'<div class="card"><h3>На сегодня</h3>'+td.map(t=>tkRow(t,ds)).join('')+'</div>':'')+'<div class="card"><h3>Обязательные дела</h3><p class="muted" style="margin:0 0 10px">Они появляются на «Главной», а бот в Telegram напоминает о них в нужное время.</p>'+
+  (l.length?l.map(t=>'<div class="srow"><button class="wkt grow" data-act="tk" data-k="edit" data-id="'+esc(t.id)+'"><b>'+esc(t.name)+'</b><small class="muted" style="display:block">'+esc(tkWhen(t))+'</small></button><button class="chip'+(t.on===false?'':' on')+'" data-act="tk" data-k="on" data-id="'+esc(t.id)+'" aria-pressed="'+(t.on!==false)+'">'+(t.on===false?'Выкл':'Вкл')+'</button></div>').join(''):'<p class="muted">Дел пока нет.</p>')+
+  '<div class="row-gap" style="margin-top:12px"><button class="btn" data-act="tk" data-k="new">Добавить дело</button></div>'+(pre.length?'<p class="muted" style="margin:14px 0 6px">Готовые:</p><div class="chips">'+pre.map(x=>'<button class="chip" data-act="tk" data-k="pre" data-v="'+x[1]+'">+ '+esc(x[0].name)+'</button>').join('')+'</div>':'')+'</div>'}
+function tkAct(d){const dd=D();dd.tasks=dd.tasks||[];const k=d.k,E=S.ui.tkE,ds=dstr(new Date()),R=()=>{S._keep=true;render()};
+ if(k==='done'){const t=dd.tasks.find(x=>x.id===d.id);if(t)tkMark(t.id,ds,wkWho(),!tkIsDone(t,ds));return R()}
+ if(k==='new'){S.ui.tkE={name:'',time:'09:00',rep:'day',cond:'',on:true};return R()}
+ if(k==='edit'){S.ui.tkE=clone(dd.tasks.find(x=>x.id===d.id));return R()}
+ if(k==='pre'){const t=Object.assign({id:nid('t'),on:true},clone(TK_PRE[+d.v]));dd.tasks.push(t);tkSave(t);toast('Добавлено');return R()}
+ if(k==='on'){const t=dd.tasks.find(x=>x.id===d.id);t.on=t.on===false;tkSave(t);return R()}
+ if(!E)return;if(k==='no'){S.ui.tkE=null;return R()}
+ if(k==='rep'||k==='cond'){E[k]=d.v||'';return R()}
+ if(k==='wd'){const v=+d.v,a=E.wd=E.wd||[],i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);return R()}
+ if(k==='del'){dd.tasks=dd.tasks.filter(x=>x.id!==E.id);if(!S.demo)S.tasks=dd.tasks;const id=E.id;if(live())qWrite('tasks/'+id,()=>S.db.doc('tasks/'+id).delete());S.ui.tkE=null;toast('Удалено');return R()}
+ if(k==='save'){E.name=String(E.name||'').trim();if(!E.name){toast('Напиши, что сделать');return}if(!E.time){toast('Выбери время');return}if(E.rep==='week'&&!(E.wd||[]).length){toast('Выбери дни недели');return}if(E.rep==='month'&&!(E.md||[]).length){toast('Впиши числа месяца');return}if(E.rep==='once'&&!E.date){toast('Выбери дату');return}
+  if(E.rep==='once'&&E.fin&&E.date>E.fin)delete E.fin;if(!E.id){E.id=nid('t');dd.tasks.push(E)}else dd.tasks=dd.tasks.map(x=>x.id===E.id?E:x);if(!S.demo)S.tasks=dd.tasks;tkSave(E);S.ui.tkE=null;toast('Сохранено');return R()}}
+document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.tk;if(!k||!S.ui.tkE)return;S.ui.tkE[k]=k==='md'?[...new Set(String(t.value).split(/[^\d]+/).map(Number).filter(x=>x>=1&&x<=31))]:t.value});
+/* --- фото к замечанию --- */
+async function npAdd(id,f){const n=(D().notes||[]).find(x=>x.id===id);if(!n)return;const u=URL.createObjectURL(f);try{const im=await cpImg(u);if(!im)throw 0;const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);let q=.75,s=c.toDataURL('image/jpeg',q);while(s.length>7e5&&q>.3){q-=.15;s=c.toDataURL('image/jpeg',q)}
+  S.nph=S.nph||{};S.nph[id]=s;n.ph=Date.now();if(live())qWrite('nphoto/'+id,()=>S.db.doc('nphoto/'+id).set({img:s,t:n.ph}));saveNote(n);S._keep=true;render();toast('Фото добавлено')}catch(e){toast('Не получилось открыть фото')}finally{URL.revokeObjectURL(u)}}
+function npShow(id){const n=(D().notes||[]).find(x=>x.id===id);if(!n)return;const open=src=>{const el=document.createElement('div');el.className='cpov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Фото к замечанию');el.innerHTML='<div class="cpbox"><div class="cphd"><b>'+esc((wkNm(n)?wkNm(n)+': ':'')+n.text)+'</b><button class="ib" data-v="x" aria-label="Закрыть">×</button></div><div class="cpim" style="min-height:0"><img alt="Фото к замечанию"></div><button class="btn ghost" data-v="d">Удалить фото</button></div>';el.querySelector('img').src=src;
+  el.addEventListener('click',e=>{const v=(e.target.closest('[data-v]')||{dataset:{}}).dataset.v;if(e.target===el||v==='x')el.remove();else if(v==='d'){el.remove();npDel(id);delete n.ph;saveNote(n);S._keep=true;render()}});document.body.appendChild(el)};
+ if(S.nph&&S.nph[id])return open(S.nph[id]);if(!live())return;let un=null,ok=false;un=S.db.doc('nphoto/'+id).onSnapshot(s=>{if(ok)return;ok=true;setTimeout(()=>{if(un)un()},0);if(!s.exists){toast('Фото не найдено');return}S.nph=S.nph||{};S.nph[id]=s.data().img;if(/^data:image\/jpeg;base64,/.test(S.nph[id]))open(S.nph[id])},()=>toast('Не удалось загрузить фото'))}
+function npDel(id){if(S.nph)delete S.nph[id];if(live())qWrite('nphoto/'+id,()=>S.db.doc('nphoto/'+id).delete())}
+const npBtn=n=>n.ph?'<button class="ib" data-act="nphShow" data-id="'+esc(n.id)+'" aria-label="Посмотреть фото">'+svgI('photo')+'</button>':'<label class="ib npadd" aria-label="Добавить фото" tabindex="0">'+svgI('photo')+'<input type="file" accept="image/*" hidden data-ch="nPhoto" data-id="'+esc(n.id)+'"></label>';
+/* --- доступ к боту --- */
+function secBot(){const l=(S.demo?[]:S.botu||[]),me=l.find(u=>u.id==='_bot'),us=l.filter(u=>u.id!=='_bot'),wait=us.filter(u=>!u.ok),ok=us.filter(u=>u.ok),ps=scPeople().filter(p=>!p.off),nm=u=>esc(u.name||'Без имени')+(u.un?' <span class="muted">@'+esc(u.un)+'</span>':'');
+ return '<div class="card"><h3>Помощник 2043</h3>'+(me&&me.un?'<p style="margin:0 0 10px">Бот подключён. Открой его в Telegram и нажми «Старт», потом подтверди себя здесь.</p><a class="btn" style="display:inline-flex" href="https://t.me/'+esc(me.un)+'" target="_blank" rel="noopener">Открыть @'+esc(me.un)+'</a>':'<p class="muted" style="margin:0">Бот ещё не запущен. Сделай шаги из инструкции, и здесь появится ссылка на него.</p>')+'</div>'+
+  (wait.length?'<div class="card"><h3>Просят доступ</h3><p class="muted" style="margin:0 0 8px">Подтверждай только себя и Антона: бот показывает все показатели и график.</p>'+wait.map(u=>'<div class="srow"><span class="grow">'+nm(u)+'</span><button class="btn" data-act="botu" data-k="ok" data-id="'+esc(u.id)+'">Подтвердить</button><button class="btn ghost" data-act="botu" data-k="no" data-id="'+esc(u.id)+'">Отклонить</button></div>').join('')+'</div>':'')+
+  (ok.length?'<div class="card"><h3>Есть доступ</h3><p class="muted" style="margin:0 0 8px">Выбери человека из графика, чтобы бот молчал в его выходной и вне смены.</p>'+ok.map(u=>'<div class="srow" style="flex-wrap:wrap"><span class="grow">'+nm(u)+'</span><select data-ch="botPid" data-id="'+esc(u.id)+'" aria-label="Кто это в графике"><option value="">Кто это в графике?</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===u.pid?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select><button class="btn ghost" data-act="botu" data-k="no" data-id="'+esc(u.id)+'">Убрать</button></div>').join('')+'</div>':'')}
+function botuAct(d){const u=(S.botu||[]).find(x=>x.id===d.id);if(!u||!live())return;if(d.k==='ok'){u.ok=true;const w=normName(u.name),p=scPeople().filter(q=>!q.off&&String(q.name).split(/\s+/).some(z=>{const n=normName(z);return n.length>3&&w.indexOf(n.slice(0,4))>=0}));if(p.length===1&&!u.pid)u.pid=p[0].id;qWrite('botusers/'+u.id,()=>S.db.doc('botusers/'+u.id).update({ok:true,pid:u.pid||''}));toast('Доступ открыт')}
+ else{S.botu=S.botu.filter(x=>x!==u);qWrite('botusers/'+u.id,()=>S.db.doc('botusers/'+u.id).delete());toast('Убрано')}S._keep=true;render()}
 /* ================= contest ================= */
 const cDefault=()=>{const ks=getKpis(),has=id=>ks.some(k=>k.id===id),o=[];if(cMembers('g:nkp').length)o.push({id:'c1',name:'Лучший по НКП',kpi:'g:nkp',n:1});if(cMembers('g:mnp').length)o.push({id:'c2',name:'Лучший по МНП',kpi:'g:mnp',n:1});if(has('servpct'))o.push({id:'c3',name:'Лучший по сервисам',kpi:'servpct',n:1});return o};
 const cfgNow=()=>S.demo?S.demoData.cfg:S.cfg;

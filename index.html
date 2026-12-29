@@ -419,13 +419,14 @@ html{background:var(--bg)}
 </style>
 </head>
 <body>
+<script>if(/tgWebAppData/.test(location.hash))document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>')</script>
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>try{if(localStorage.getItem('allo_reset')==='1'){localStorage.removeItem('allo_reset');['firebaseLocalStorageDb','firebase-heartbeat-database','firebase-installations-database'].forEach(function(n){try{indexedDB.deleteDatabase(n)}catch(e){}});Object.keys(localStorage).filter(function(k){return /^firebase/i.test(k)}).forEach(function(k){localStorage.removeItem(k)});sessionStorage.clear()}}catch(e){}</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=68"></script>
-<script src="app.js?v=68"></script>
+<script src="firebase-config.js?v=69"></script>
+<script src="app.js?v=69"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ import {makeCore} from './core.js';
 import {initCanvas,newCanvas,newEl,draw,pdf} from './canvas.js';
 import {decode} from './lib/jpeg.js';
 import * as db from './fire.js';
+import {createHmac,timingSafeEqual} from 'node:crypto';
 
 const E=k=>process.env[k];
 const TOKEN=(E('BOT_TOKEN')||'').trim(),API=(E('TG_API')||'https://api.telegram.org'),APP='https://roza54468542-lgtm.github.io/allo-kpi/';
@@ -18,7 +19,7 @@ class KDate extends Date{constructor(...a){if(a.length)super(...a);else{const k=
 /* ---------- Telegram ---------- */
 async function tg(m,p={},file){let body,headers={};if(file){body=new FormData();for(const k in p)body.append(k,typeof p[k]==='object'?JSON.stringify(p[k]):String(p[k]));body.append(file.field,new Blob([file.data],{type:file.type}),file.name)}else{body=JSON.stringify(p);headers={'Content-Type':'application/json'}}
  for(let i=0;;i++){const r=await fetch(API+'/bot'+TOKEN+'/'+m,{method:'POST',body,headers});const j=await r.json().catch(()=>({ok:false}));if(j.ok)return j.result;const w=j.parameters&&j.parameters.retry_after;if(w&&w<8&&!i){await new Promise(q=>setTimeout(q,w*1000));continue}if(/not modified/.test(j.description||''))return null;console.error('tg',m,j.error_code,j.description);return null}}
-const kb=rows=>({inline_keyboard:rows.map(r=>r.map(b=>b[2]?{text:b[0],url:b[1]}:{text:b[0],callback_data:b[1]}))});
+const kb=rows=>({inline_keyboard:rows.map(r=>r.map(b=>b[2]===2?{text:b[0],web_app:{url:b[1]}}:b[2]?{text:b[0],url:b[1]}:{text:b[0],callback_data:b[1]}))});
 const say=(id,text,rows,extra)=>tg('sendMessage',{chat_id:id,text,parse_mode:'HTML',link_preview_options:{is_disabled:true},...(rows?{reply_markup:kb(rows)}:{}),...extra});
 const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
 async function getFile(fid){const f=await tg('getFile',{file_id:fid});if(!f)throw new Error('file');const r=await fetch(API+'/file/bot'+TOKEN+'/'+f.file_path);if(!r.ok)throw new Error('file');return new Uint8Array(await r.arrayBuffer())}
@@ -116,7 +117,7 @@ class Chat{
  async phShow(st){const {c,bad}=await this.phDraft(st,true),cv=c.scCanvas(st.ym,false);return this.pic(cv,this.t('Черновик. Сверь с фото: ','Чернетка. Звір із фото: ')+c.scPeople().filter(p=>!p.off).map(p=>esc(c.scShort(p))).join(', ')+'.'+(bad?'\n⚠️ '+this.t('Клеток, в которых не уверен: ','Клітинок, у яких не впевнений: ')+bad:'')+'\n'+this.t('Сохранить? Прежние смены за '+st.a+'–'+st.b+' число заменятся.','Зберегти? Попередні зміни за '+st.a+'–'+st.b+' число заміняться.'),[[[this.t('✅ Сохранить','✅ Зберегти'),'fs:'],[this.t('Отмена','Скасувати'),'x']]])}
  async phSave(mid){const st=await this.getSt();if(st.w!=='ph'||!st.b)return this.say(this.t('Этот черновик уже сохранён или устарел.','Цю чернетку вже збережено або вона застаріла.'));await this.st({});await tg('editMessageReplyMarkup',{chat_id:this.id,message_id:mid});const {c}=await this.phDraft(st,false);c.scAct({k:'dsave'});await c.flush();this.fail(c);return this.say('✅ '+this.t('График сохранён.','Графік збережено.')+(st.b<c.dim(st.ym)||st.a>1?' '+this.t('Если остальные числа на другом фото, пришли его тоже.','Якщо решта чисел на іншому фото, надішли його теж.'):''),[[['🖼 '+this.mon(c,st.ym),'sp:'+st.ym]]])}
 
- more(){return this.say(this.t('Напоминания приходят только в твою смену, с 09:00 до 19:00.','Нагадування приходять лише у твою зміну, з 09:00 до 19:00.'),[[[this.t('📱 Открыть приложение','📱 Відкрити застосунок'),APP,1]],[['🌐 '+(this.uk?'Русский язык':'Українська мова'),'lg:'+(this.uk?'ru':'uk')]]])}
+ more(){return this.say(this.t('Напоминания приходят только в твою смену, с 09:00 до 19:00.','Нагадування приходять лише у твою зміну, з 09:00 до 19:00.'),[[[this.t('📱 Открыть приложение здесь','📱 Відкрити застосунок тут'),APP,2]],[[this.t('🌍 Открыть в браузере','🌍 Відкрити в браузері'),APP,1]],[['🌐 '+(this.uk?'Русский язык':'Українська мова'),'lg:'+(this.uk?'ru':'uk')]]])}
  hello(){return this.say(this.t('Привет! Я помощник магазина.\n\n📊 показываю план и прогноз\n➕ записываю продажи: кнопками или текстом <code>Іван мнп 2</code>\n📎 читаю отчёт Excel и фото графика, просто пришли файл\n✅ напоминаю об обязательных делах','Привіт! Я помічник магазину.\n\n📊 показую план і прогноз\n➕ записую продажі: кнопками або текстом <code>Іван мнп 2</code>\n📎 читаю звіт Excel і фото графіка, просто надішли файл\n✅ нагадую про обов’язкові справи'),null,this.menu())}
 }
 
@@ -162,10 +163,21 @@ export async function tick(){const k=kyiv();if(k.m<535||k.m>1140||!TOKEN)return;
 
 /* ---------- запуск ---------- */
 async function setup(origin){const me=await tg('getMe');if(!me)return'Токен бота не подошёл. Проверь переменную BOT_TOKEN.';try{await db.set('botusers/_bot',{un:me.username,name:me.first_name,t:Date.now()})}catch(e){console.error(e);const m=String(e.message);return /ADMIN_ONLY|NOT_ALLOWED/.test(m)?'Бот найден, но в Firebase закрыта регистрация новых аккаунтов. Открой Firebase → Authentication → Settings → User actions, включи «Enable create (sign-up)», сохрани и обнови эту страницу. Потом галочку можно снять.':/PERMISSION|403/.test(m)?'Бот найден, но правила Firestore не пускают его к данным. Напиши об этом в чат Claude.':'Бот найден, но в базу приложения войти не получилось: '+m.slice(0,120)}
- const ok=await tg('setWebhook',{url:origin+'/tg',secret_token:await db.hex('hook:'+TOKEN),allowed_updates:['message','callback_query'],drop_pending_updates:false});await tg('setMyCommands',{commands:[{command:'start',description:'Меню'}]});return ok?'Готово! Бот @'+me.username+' подключён. Открой его в Telegram и нажми «Старт».':'Telegram не принял адрес бота. Обнови страницу через минуту.'}
+ const ok=await tg('setWebhook',{url:origin+'/tg',secret_token:await db.hex('hook:'+TOKEN),allowed_updates:['message','callback_query'],drop_pending_updates:false});await tg('setChatMenuButton',{menu_button:{type:'web_app',text:'Приложение',web_app:{url:APP}}});await tg('setMyCommands',{commands:[{command:'start',description:'Меню'}]});return ok?'Готово! Бот @'+me.username+' подключён. Открой его в Telegram и нажми «Старт».':'Telegram не принял адрес бота. Обнови страницу через минуту.'}
+/* ---------- мини-приложение ---------- */
+const ORIGIN='https://roza54468542-lgtm.github.io',CORS={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'content-type','Access-Control-Max-Age':'86400',Vary:'Origin'};
+export function checkInit(raw,maxAge=86400){if(!TOKEN||!raw||raw.length>8000)return null;const q=new URLSearchParams(raw),h=q.get('hash')||'';q.delete('hash');if(!/^[0-9a-f]{64}$/.test(h))return null;
+ const str=[...q].map(([k,v])=>k+'='+v).sort().join('\n'),key=createHmac('sha256','WebAppData').update(TOKEN).digest(),my=createHmac('sha256',key).update(str).digest();if(!timingSafeEqual(my,Buffer.from(h,'hex')))return null;
+ const age=Date.now()/1000-(+q.get('auth_date')||0);if(age>maxAge||age<-300)return null;try{const u=JSON.parse(q.get('user')||'null');return u&&u.id?u:null}catch{return null}}
+async function mini(req,path){const J=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{...CORS,'content-type':'application/json','cache-control':'no-store'}});if(req.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});if(req.method!=='POST')return J({e:'method'},405);
+ try{const f=await req.formData(),from=checkInit(String(f.get('d')||''));if(!from)return J({e:'init'},401);const u=await user(from,true);if(!u||!u.ok)return J({e:'wait'},403);
+  if(path==='/mini/auth'){const a=await db.mini(String(from.id));return J({...a,name:u.name||''})}
+  if(path==='/mini/file'){const x=f.get('file');if(!x||!x.size||x.size>45e5)return J({e:'size'},413);const r=await tg('sendDocument',{chat_id:from.id},{field:'document',data:new Uint8Array(await x.arrayBuffer()),type:x.type||'application/octet-stream',name:String(f.get('name')||x.name||'file').slice(0,120)});return r?J({ok:1}):J({e:'send'},502)}
+  return J({e:'path'},404)}catch(e){console.error('mini',e);return J({e:'server'},500)}}
 const seen=new Set();
 export async function handler(req){const url=new URL(req.url);
  if(url.pathname==='/tg'&&req.method==='POST'){if(!TOKEN||req.headers.get('x-telegram-bot-api-secret-token')!==await db.hex('hook:'+TOKEN))return new Response('no',{status:403});const up=await req.json().catch(()=>null);if(up&&!seen.has(up.update_id)){seen.add(up.update_id);if(seen.size>500)seen.delete(seen.values().next().value);try{await onUpdate(up)}catch(e){console.error(e)}}return new Response('ok')}
+ if(url.pathname.startsWith('/mini/'))return mini(req,url.pathname);
  if(url.pathname==='/tick'){if(!TOKEN||req.headers.get('x-tick')!==await db.hex('hook:'+TOKEN))return new Response('no',{status:403});await tick();return new Response('ok')}
  if(url.pathname!=='/')return new Response('',{status:404});
  const msg=TOKEN?await setup(E('URL')||'https://'+url.host):'Не задан токен. Добавь переменную BOT_TOKEN в настройках сайта Netlify и запусти Deploy ещё раз.';return new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Помощник 2043</title><body style="font:18px/1.5 system-ui;max-width:32em;margin:15vh auto;padding:0 20px"><h1 style="font-size:24px">Помощник 2043</h1><p>'+esc(msg)+'</p></body></html>',{headers:{'content-type':'text/html; charset=utf-8'}})}

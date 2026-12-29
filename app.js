@@ -1,4 +1,4 @@
-const APP_VER='v68';
+const APP_VER='v69';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -28,7 +28,7 @@ function h53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0,ch;i<str.length;i+
   h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
   return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
 const pinHash=p=>h53('akpi:'+p);
-let tt;function toast(m){const el=$('#toast');if(!el)return;el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2400)}
+let tt;function toast(m){if(typeof TGA!=='undefined'&&TGA&&TGA.sentAt&&Date.now()-TGA.sentAt<1500&&/сохран/i.test(m)){m='Файл отправлен в чат с ботом';TGA.sentAt=0}const el=$('#toast');if(!el)return;el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2400)}
 
 /* ================= themes ================= */
 const SKINS=[
@@ -173,6 +173,22 @@ const entryVal=(date,emp,key)=>{const e=D().entries[eKey(date,emp)];return e&&e.
 
 /* ================= Firebase ================= */
 const DL={save:async({filename,data})=>{const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},1500)}};
+/* мини-приложение в Telegram: вход без пароля, файлы бот присылает в чат */
+const TGA=(()=>{try{const w=window.Telegram&&window.Telegram.WebApp;return w&&w.initData?w:null}catch(e){return null}})(),TG_SRV='https://allo-kpi.netlify.app/mini/';
+async function tgPost(path,o){const f=new FormData();f.append('d',TGA.initData);for(const k in o||{})f.append(k,o[k]);const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const r=await fetch(TG_SRV+path,{method:'POST',body:f,signal:c.signal}),j=await r.json().catch(()=>({}));return Object.assign(j,{st:r.status,ok:r.ok})}catch(e){return{st:0}}finally{clearTimeout(t)}}
+if(TGA)DL.save=async({filename,data})=>{if(data.size>45e5){toast('Файл слишком большой для чата');throw{code:'declined'}}toast('Отправляю в чат…');const r=await tgPost('file',{name:filename,file:data});if(!r.ok){toast(r.st===401?'Закрой приложение и открой его из бота заново':'Не удалось отправить файл в чат');throw{code:'declined'}}TGA.sentAt=Date.now()};
+const TG_ERR={401:'Telegram не подтвердил вход. Закрой приложение и открой его из бота заново.',403:'Доступ ещё не подтверждён. Нажми «Старт» в боте, потом подтверди себя в приложении: Настройки → Бот в Telegram. Или войди по почте.',0:'Нет связи с сервером бота. Проверь интернет или войди по почте.'};
+let tgTry=false;
+async function tgLogin(){tgTry=true;const r=await tgPost('auth');if(r.name)S.tgName=r.name;
+ if(!r.ok){S.lerr=TG_ERR[r.st]||'Сервер бота не ответил. Попробуй ещё раз или войди по почте.';S.authReady=true;render();return}
+ const A=firebase.auth(),go=()=>withTimeout(A.signInWithEmailAndPassword(r.email,r.pass),12000);
+ try{await go()}catch(e){try{await withTimeout(A.setPersistence(firebase.auth.Auth.Persistence.NONE),5000);await go()}catch(x){S.lerr='Вход не завершился. Закрой приложение и открой ещё раз.';S.authReady=true;render()}}}
+async function tgCheck(u){if(!/^tg-/.test(u.email||''))return;const r=await tgPost('auth');if(r.name){S.tgName=r.name;if(S.ui.tab==='set')rr()}if(r.st===403)firebase.auth().signOut()}
+function tgStart(){if(!TGA)return;const t=f=>{try{f()}catch(e){}};t(()=>TGA.ready());t(()=>TGA.expand());t(()=>TGA.disableVerticalSwipes());
+ const back=()=>{const x=document.querySelector('.cpov [data-v="x"],.cpov [data-cp="x"]')||document.querySelector('.setback');if(x)return x.click();if(S.ui.qa){S.ui.qa=null;return render()}const b=document.querySelector('.tabs [data-v="home"]');if(b)b.click()};t(()=>TGA.BackButton.onClick(back));
+ let on=null,bg='';const upd=()=>{const v=!!document.querySelector('.cpov')||(S.unlocked&&(S.ui.tab!=='home'||!!S.ui.qa));if(v!==on){on=v;t(()=>v?TGA.BackButton.show():TGA.BackButton.hide())}
+  const m=getComputedStyle(document.body).backgroundColor.match(/\d+/g);if(m){const h='#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('');if(h!==bg){bg=h;t(()=>TGA.setHeaderColor(h));t(()=>TGA.setBackgroundColor(h));t(()=>TGA.setBottomBarColor(h))}}};
+ let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;upd()})}).observe(document.body,{childList:true,subtree:true});upd()}
 S.dl=DL;
 let FS=null;
 function flat(o,p,out){for(const k in o){const v=o[k],key=p?p+'.'+k:k;
@@ -225,9 +241,9 @@ function startAuth(){
  if(!window.firebase||!window.FIREBASE_CONFIG){S.err='nodb';S.authReady=true;render();return}
  try{firebase.initializeApp(window.FIREBASE_CONFIG);FS=firebase.firestore();try{FS.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){diag('settings',e)}}
  catch(e){diag('init',e);S.err='dberr';S.authReady=true;render();return}
- setTimeout(()=>{if(!S.authReady){S.authReady=true;S.lerr='Вход отвечает слишком долго. Проверьте интернет, отключите VPN или блокировщик рекламы и обновите страницу.';render()}},8000);
- firebase.auth().onAuthStateChanged(u=>{S.authReady=true;S.authBusy=false;
-  if(u){S.user=u;S.unlocked=true;S.lerr='';if(!started){started=true;initDb(makeDb())}render()}
+ setTimeout(()=>{if(!S.authReady){S.authReady=true;S.lerr='Вход отвечает слишком долго. Проверьте интернет, отключите VPN или блокировщик рекламы и обновите страницу.';render()}},TGA?45000:8000);
+ firebase.auth().onAuthStateChanged(u=>{if(TGA&&!u&&!started&&!tgTry){tgLogin();return}S.authReady=true;S.authBusy=false;
+  if(u){S.user=u;S.unlocked=true;S.lerr='';if(!started){started=true;initDb(makeDb());if(TGA&&!tgTry)tgCheck(u)}render()}
   else{if(started){location.reload();return}S.user=null;S.unlocked=false;render()}})}
 
 function ensureSvc(){if(S.demo||!live()||(S.cfg&&S.cfg.svcSeeded2)||!S.kpis.length)return;
@@ -611,7 +627,7 @@ function secLook(){
   return '<button class="sk'+(S.skin===s.id?' on':'')+'" data-act="skin" data-v="'+s.id+'"><span class="sw">'+sw.map(c=>'<i style="background:'+c+'"></i>').join('')+'</span><span>'+s.n+'</span></button>'}).join('')+'</div><p class="muted">Тема сохраняется на этом устройстве.</p></div>'}
 function secAccess(){
  return '<div class="card"><h3>Название магазина</h3><div class="srow"><input class="grow" value="'+esc(storeName())+'" data-ch="storeName" aria-label="Название магазина"></div></div>'+
-  '<div class="card"><h3>Аккаунт</h3><p class="muted" style="margin:0 0 10px">'+(S.user?'Вы вошли как '+esc(S.user.email):'')+'</p><p class="muted" style="margin:0">Вход у вас и у директора по своей почте и паролю. Данные общие.</p></div>'+
+  '<div class="card"><h3>Аккаунт</h3><p class="muted" style="margin:0 0 10px">'+(S.user?(/^tg-/.test(S.user.email||'')?'Вы вошли через Telegram'+(S.tgName?': '+esc(S.tgName):''):'Вы вошли как '+esc(S.user.email)):'')+'</p><p class="muted" style="margin:0">Вход у вас и у директора по своей почте и паролю. Данные общие.</p></div>'+
   '<div class="card"><h3>Прочее</h3><div class="row-gap"><button class="btn ghost" data-act="lock">Выйти из аккаунта</button><button class="btn ghost" data-act="demo" data-v="'+(S.demo?0:1)+'">'+(S.demo?'Выйти из примера':'Посмотреть пример')+'</button></div></div>'}
 
 /* ================= shell & lock ================= */
@@ -620,7 +636,7 @@ function viewLock(){
  const demoBtn='<button class="btn ghost" data-act="demo" data-v="1">Посмотреть пример</button>';
  if(S.err==='nodb'){title='Нет связи с сервисом';sub='Не загрузился модуль Firebase. Проверьте интернет и обновите страницу.';body=demoBtn}
  else if(S.err==='dberr'){title='База недоступна';sub='Не получилось подключиться к данным. Обновите страницу позже.'+(DIAG.length?'<br><small>'+esc(DIAG.join(' | '))+'</small>':'');body='<button class="btn" data-act="reload">Обновить</button>'+demoBtn}
- else if(!S.authReady){title='Загрузка…';sub='Подключаемся к входу. Если дольше 10 секунд, обновите страницу.'+(DIAG.length?'<br><small>'+esc(DIAG.join(' | '))+'</small>':'');body=demoBtn}
+ else if(!S.authReady){title='Загрузка…';sub=(TGA?'Вхожу через Telegram, это несколько секунд.':'Подключаемся к входу. Если дольше 10 секунд, обновите страницу.')+(DIAG.length?'<br><small>'+esc(DIAG.join(' | '))+'</small>':'');body=demoBtn}
  else{title='Вход';sub='Войдите по почте и паролю. Данные общие для вас и директора.';
   body='<form class="lf" id="lform" autocomplete="on"><input id="lemail" type="email" inputmode="email" autocomplete="username" placeholder="Почта" aria-label="Почта" autocapitalize="off">'+
    '<input id="lpass" type="password" autocomplete="current-password" placeholder="Пароль" aria-label="Пароль">'+
@@ -1526,7 +1542,7 @@ function scAct(d){const ym=S.ui.ym,k=d.k,ps=()=>clone(scPeople());
  if(k==='me'){const p=scPeople().find(x=>x.id===d.p);return void fontsReady().then(()=>picOpen('Личный график',scMe(ym,p),'График '+scShort(p)+' '+ym+'.png'))}
  if(k==='xls')return void S.dl.save({filename:'График '+ym+'.xlsx',data:scXlsx(ym)}).then(()=>toast('Файл сохранён'),()=>toast('Не удалось сохранить файл'))}
 function picOpen(title,cv,fn){cv.toBlob(b=>{if(!b){toast('Не удалось собрать картинку');return}const url=URL.createObjectURL(b),el=document.createElement('div');let can=false;const file=()=>new File([b],fn,{type:'image/png'});try{can=!!(navigator.canShare&&navigator.canShare({files:[file()]}))}catch(e){}
- el.className='cpov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',title);el.innerHTML='<div class="cpbox"><div class="cphd"><b>'+title+'</b><button class="ib" data-v="x" aria-label="Закрыть">×</button></div><div class="cpim" style="min-height:0"><img alt="'+title+'" src="'+url+'"></div><div class="row-gap">'+(can?'<button class="btn" data-v="s">Отправить</button>':'')+'<button class="btn'+(can?' ghost':'')+'" data-v="d">Скачать</button></div></div>';
+ el.className='cpov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',title);el.innerHTML='<div class="cpbox"><div class="cphd"><b>'+title+'</b><button class="ib" data-v="x" aria-label="Закрыть">×</button></div><div class="cpim" style="min-height:0"><img alt="'+title+'" src="'+url+'"></div><div class="row-gap">'+(can?'<button class="btn" data-v="s">Отправить</button>':'')+'<button class="btn'+(can?' ghost':'')+'" data-v="d">'+(TGA?'В чат с ботом':'Скачать')+'</button></div></div>';
  const close=()=>{el.remove();URL.revokeObjectURL(url);document.removeEventListener('keydown',kd,true)},kd=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};document.addEventListener('keydown',kd,true);
  el.addEventListener('click',async e=>{if(e.target===el)return close();const v=(e.target.closest('[data-v]')||{dataset:{}}).dataset.v;if(v==='x')close();else if(v==='d'){try{await S.dl.save({filename:fn,data:b});toast('Картинка сохранена')}catch(_){toast('Не удалось сохранить файл')}}else if(v==='s'){try{await navigator.share({files:[file()]})}catch(x){if(!x||x.name!=='AbortError')toast('Не получилось отправить. Нажми «Скачать».')}}});
  document.body.appendChild(el)},'image/png')}
@@ -1817,7 +1833,7 @@ function cpOpen(){const ym=S.ui.ym,o=cpItems(ym);if(!o.items.length){toast('По
  CP={el,ym,st:ym.slice(5)==='12'||ym.slice(5)==='01'?2:0,msg:'Спасибо за работу, так держать!',q:0};
  let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]}))}catch(e){}
  const warn=o.tie?'Есть ничья на призовом месте. Проверь, кто победил, прежде чем отправлять.':(o.locked?'':'Итоги ещё не зафиксированы: картинка по цифрам на сейчас.');
- el.innerHTML='<div class="cpbox"><div class="cphd"><b>Поздравление</b><button class="ib" data-cp="x" aria-label="Закрыть">×</button></div>'+(warn?'<p class="cpwarn">'+warn+'</p>':'')+'<div class="cpim"><img alt="Картинка с победителями конкурса"></div><div class="chips">'+CP_ST.map((s,i)=>'<button class="chip'+(i===CP.st?' on':'')+'" data-cp="s'+i+'">'+s.n+'</button>').join('')+'</div><input maxlength="60" autocomplete="off" aria-label="Подпись внизу картинки" placeholder="Подпись внизу" value="'+esc(CP.msg)+'"><div class="row-gap">'+(can?'<button class="btn cpgo" data-cp="share" disabled>Отправить</button>':'')+'<button class="btn cpgo'+(can?' ghost':'')+'" data-cp="dl" disabled>Скачать</button></div></div>';
+ el.innerHTML='<div class="cpbox"><div class="cphd"><b>Поздравление</b><button class="ib" data-cp="x" aria-label="Закрыть">×</button></div>'+(warn?'<p class="cpwarn">'+warn+'</p>':'')+'<div class="cpim"><img alt="Картинка с победителями конкурса"></div><div class="chips">'+CP_ST.map((s,i)=>'<button class="chip'+(i===CP.st?' on':'')+'" data-cp="s'+i+'">'+s.n+'</button>').join('')+'</div><input maxlength="60" autocomplete="off" aria-label="Подпись внизу картинки" placeholder="Подпись внизу" value="'+esc(CP.msg)+'"><div class="row-gap">'+(can?'<button class="btn cpgo" data-cp="share" disabled>Отправить</button>':'')+'<button class="btn cpgo'+(can?' ghost':'')+'" data-cp="dl" disabled>'+(TGA?'В чат с ботом':'Скачать')+'</button></div></div>';
  let tm;el.addEventListener('input',e=>{CP.msg=e.target.value;clearTimeout(tm);tm=setTimeout(cpUpdate,250)});
  el.addEventListener('click',async e=>{if(e.target===el){cpClose();return}const b=e.target.closest('[data-cp]');if(!b||!CP)return;const a=b.dataset.cp,fn='Победители конкурса '+CP.ym+'.png';
   if(a==='x')cpClose();
@@ -1846,6 +1862,6 @@ async function pdfStore(){
 
 /* ================= boot ================= */
 render();
-startAuth();
+startAuth();tgStart();
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}
 })();

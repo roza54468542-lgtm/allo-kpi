@@ -24,3 +24,7 @@ export const del=p=>call('DELETE',P(p));
 const seg=k=>/^[A-Za-z_][A-Za-z_0-9]*$/.test(k)?k:'`'+k.replace(/\\/g,'\\\\').replace(/`/g,'\\`')+'`';
 export async function update(p,o,must=true){const paths=[];const walk=(x,pre)=>{for(const k in x){const v=x[k],q=pre?pre+'.'+seg(k):seg(k);if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length)walk(v,q);else paths.push(q)}};walk(o,'');if(!paths.length)return;
  return call('PATCH',P(p)+'?'+paths.map(x=>'updateMask.fieldPaths='+encodeURIComponent(x)).join('&')+(must?'&currentDocument.exists=true':''),{fields:encF(o)})}
+
+// Отдельный аккаунт базы для мини-приложения: пароль получается из токена бота, вручную его никто не вводит
+export async function mini(uid){const email='tg-'+uid+'-'+(await hex('mini-mail:'+E('BOT_TOKEN')+':'+uid)).slice(0,8)+'@allo-kpi.app',pass=(await hex('mini:'+E('BOT_TOKEN')+':'+uid)).slice(0,40);
+ let j=await auth('signInWithPassword',email,pass);if(j.err&&/NOT_FOUND|INVALID_LOGIN|INVALID_PASSWORD/.test(j.err))j=await auth('signUp',email,pass);if(j.err)throw new Error('AUTH '+j.err);return{email,pass}}

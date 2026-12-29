@@ -1,4 +1,4 @@
-const APP_VER='v69';
+const APP_VER='v70';
 (function(){
 'use strict';
 /* ================= helpers ================= */
@@ -184,7 +184,14 @@ async function tgLogin(){tgTry=true;const r=await tgPost('auth');if(r.name)S.tgN
  const A=firebase.auth(),go=()=>withTimeout(A.signInWithEmailAndPassword(r.email,r.pass),12000);
  try{await go()}catch(e){try{await withTimeout(A.setPersistence(firebase.auth.Auth.Persistence.NONE),5000);await go()}catch(x){S.lerr='Вход не завершился. Закрой приложение и открой ещё раз.';S.authReady=true;render()}}}
 async function tgCheck(u){if(!/^tg-/.test(u.email||''))return;const r=await tgPost('auth');if(r.name){S.tgName=r.name;if(S.ui.tab==='set')rr()}if(r.st===403)firebase.auth().signOut()}
-function tgStart(){if(!TGA)return;const t=f=>{try{f()}catch(e){}};t(()=>TGA.ready());t(()=>TGA.expand());t(()=>TGA.disableVerticalSwipes());
+/* Telegram на компьютере открывает узкое окно: разворачиваем, чтобы был вид как в браузере */
+const TGPC=!!TGA&&!/^(android|android_x|ios)$/.test(TGA.platform||''),tgCanFull=()=>{try{return TGPC&&TGA.isVersionAtLeast('8.0')}catch(e){return false}};
+let tgAuto=false;
+function tgFull(on){try{on?TGA.requestFullscreen():TGA.exitFullscreen()}catch(e){toast('Telegram не дал развернуть окно. Обнови Telegram.')}}
+function tgFullStart(){if(!tgCanFull())return;let no=false;try{no=localStorage.getItem('tg_win')==='1'}catch(e){}
+ TGA.onEvent('fullscreenChanged',()=>{tgAuto=false;rr()});TGA.onEvent('fullscreenFailed',()=>{if(tgAuto)tgAuto=false;else toast('Telegram не дал развернуть окно. Обнови Telegram.')});
+ if(!no&&!TGA.isFullscreen){tgAuto=true;tgFull(true)}}
+function tgStart(){if(!TGA)return;const t=f=>{try{f()}catch(e){}};t(()=>TGA.ready());t(()=>TGA.expand());t(()=>TGA.disableVerticalSwipes());t(tgFullStart);
  const back=()=>{const x=document.querySelector('.cpov [data-v="x"],.cpov [data-cp="x"]')||document.querySelector('.setback');if(x)return x.click();if(S.ui.qa){S.ui.qa=null;return render()}const b=document.querySelector('.tabs [data-v="home"]');if(b)b.click()};t(()=>TGA.BackButton.onClick(back));
  let on=null,bg='';const upd=()=>{const v=!!document.querySelector('.cpov')||(S.unlocked&&(S.ui.tab!=='home'||!!S.ui.qa));if(v!==on){on=v;t(()=>v?TGA.BackButton.show():TGA.BackButton.hide())}
   const m=getComputedStyle(document.body).backgroundColor.match(/\d+/g);if(m){const h='#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('');if(h!==bg){bg=h;t(()=>TGA.setHeaderColor(h));t(()=>TGA.setBackgroundColor(h));t(()=>TGA.setBottomBarColor(h))}}};
@@ -648,7 +655,7 @@ function viewLock(){
 function shell(inner){
  const t=S.ui.tab;
  const tab=(id,l)=>'<button class="'+(t===id?'on':'')+'" data-act="tab" data-v="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svgI(id==='set'?'set':id)+'<span>'+l+'</span></button>';
- return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button></div></header>'+
+ return '<div class="wrap"><header class="top"><div class="brand"><b>'+esc(storeName())+'</b><small>Показатели</small></div><div class="top-r">'+(tgCanFull()?'<button class="ib" data-act="tgFull" aria-label="'+(TGA.isFullscreen?'Свернуть в окно':'На весь экран')+'" title="'+(TGA.isFullscreen?'Свернуть в окно':'На весь экран')+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(TGA.isFullscreen?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')+'"/></svg></button>':'')+(S.demo?'<span class="badge">Пример</span>':'')+(S.err==='slow'?'<span class="badge">Нет связи</span>':'')+'<button class="ib" data-act="lock" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button></div></header>'+
   '<nav class="tabs" aria-label="Разделы">'+tab('zones','Зал')+tab('people','Статистика')+tab('home','Главная')+tab('contest','Конкурс')+tab('set','Настройки')+'</nav><main>'+inner+'</main></div>'+((S.ui.tab==='zones'||S.ui.tab==='set'||S.ui.qa)?'':'<button class="fab" data-act="qaOpen" aria-label="Быстро добавить">+</button>')+qaSheet()}
 function render(){
  const app=$('#app');if(!app)return;
@@ -689,6 +696,7 @@ function act(a,t){
   case 'goset':S.ui.tab='set';S.ui.set=d.v||null;render();window.scrollTo(0,0);return;
   case 'skin':S.skin=d.v;ls.set('akpi-skin',d.v);applySkin(d.v);S._keep=true;render();return;
   case 'demo':if(d.v==='1'){S.demoData=buildDemo();S.demo=true;S.ui.tab='home'}else{S.demo=false;S.demoData=null}render();window.scrollTo(0,0);return;
+  case 'tgFull':{const on=!TGA.isFullscreen;try{localStorage.setItem('tg_win',on?'0':'1')}catch(e){}tgFull(on);return}
   case 'lock':if(S.demo){S.demo=false;S.demoData=null;render();return}firebase.auth().signOut();return;
   case 'addEmp':{const el=$('#newEmp');const n=(el.value||'').trim();if(!n){toast('Введите имя');return}
    const dd=D();const e={id:nid('e'),name:n,order:dd.emps.length,active:true};dd.emps.push(e);saveEmp(e);S._keep=true;render();return}

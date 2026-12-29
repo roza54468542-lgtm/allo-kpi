@@ -1,8 +1,9 @@
 // Мини-холст: повторяет нужные команды canvas и собирает SVG, а resvg рисует из него PNG.
 import {initWasm,Resvg} from './lib/resvg.mjs';
-const at=p=>Deno.readFile(new URL(p,import.meta.url));
+import wasmB from './lib/resvg.wasm';import wB from './fonts/widths.json';import f1 from './fonts/n500.otf';import f2 from './fonts/n600.otf';import f3 from './fonts/n700.otf';import f4 from './fonts/i700.ttf';import f5 from './fonts/a700.ttf';
 let W=null,FB=null,ready=null;
-export function initCanvas(){return ready||(ready=(async()=>{const [wasm,w,...f]=await Promise.all([at('./lib/resvg.wasm'),at('./fonts/widths.json'),...['n500.otf','n600.otf','n700.otf','i700.ttf','a700.ttf'].map(x=>at('./fonts/'+x))]);W=JSON.parse(new TextDecoder().decode(w));FB=f;await initWasm(wasm)})().catch(e=>{ready=null;throw e}))}
+export function initCanvas(){W=wB;return Promise.resolve()}
+const initWa=()=>ready||(ready=(async()=>{FB=[f1,f2,f3,f4,f5];await initWasm(wasmB)})().catch(e=>{ready=null;throw e}));
 const X=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const N=n=>Math.round(n*100)/100;
 function font(f){const it=/italic/.test(f),w=+((f.match(/\b([1-9]00)\b/)||[0,/bold/.test(f)?700:500])[1]),sz=+((f.match(/([\d.]+)px/)||[0,10])[1]),in_=/onest|inter/i.test(f);
@@ -43,7 +44,7 @@ class Ctx{
 export function newCanvas(){const c={width:300,height:150,getContext(){return c._g||(c._g=new Ctx(c))},toDataURL:()=>'',toBlob:cb=>cb(null),style:{}};return c}
 export const newEl=()=>({style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},appendChild(){},remove(){},click(){},querySelector:()=>null,querySelectorAll:()=>[],setAttribute(){},removeAttribute(){},getContext:()=>null});
 function svg(c){const g=c.getContext();while(g.st.length)g.restore();return '<svg xmlns="http://www.w3.org/2000/svg" width="'+c.width+'" height="'+c.height+'" viewBox="0 0 '+c.width+' '+c.height+'"><defs>'+g.defs.join('')+'</defs>'+g.o.join('')+'</svg>'}
-export async function draw(c,maxW){await initCanvas();const r=new Resvg(svg(c),{background:'#ffffff',fitTo:maxW&&c.width>maxW?{mode:'width',value:maxW}:{mode:'original'},font:{fontBuffers:FB,defaultFontFamily:'Inter',loadSystemFonts:false}});const im=r.render();try{return{w:im.width,h:im.height,px:im.pixels.slice(),png:im.asPng()}}finally{im.free();r.free()}}
+export async function draw(c,maxW){await initCanvas();await initWa();const r=new Resvg(svg(c),{background:'#ffffff',fitTo:maxW&&c.width>maxW?{mode:'width',value:maxW}:{mode:'original'},font:{fontBuffers:FB,defaultFontFamily:'Inter',loadSystemFonts:false}});const im=r.render();try{return{w:im.width,h:im.height,px:im.pixels.slice(),png:im.asPng()}}finally{im.free();r.free()}}
 const zip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 export async function pdf(cs){const parts=[],offs=[],enc=new TextEncoder();let off=0;const push=u=>{parts.push(u);off+=u.length},s=t=>push(enc.encode(t)),n=cs.length,tot=2+3*n;
  s('%PDF-1.4\n');offs[1]=off;s('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');offs[2]=off;s('2 0 obj\n<< /Type /Pages /Kids ['+cs.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] /Count '+n+' >>\nendobj\n');

@@ -1,0 +1,7 @@
+[build]
+  command = ""
+  publish = "bot/site"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify netlify.toml bot/site bot/dist"
+
+[functions]
+  directory = "netlify/functions"

@@ -4,13 +4,14 @@ import {initCanvas,newCanvas,newEl,draw,pdf} from './canvas.js';
 import {decode} from './lib/jpeg.js';
 import * as db from './fire.js';
 
-const TOKEN=(Deno.env.get('BOT_TOKEN')||'').trim(),API=(Deno.env.get('TG_API')||'https://api.telegram.org'),APP='https://roza54468542-lgtm.github.io/allo-kpi/';
+const E=k=>process.env[k];
+const TOKEN=(E('BOT_TOKEN')||'').trim(),API=(E('TG_API')||'https://api.telegram.org'),APP='https://roza54468542-lgtm.github.io/allo-kpi/';
 const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
 /* ---------- время по Киеву ---------- */
 const kf=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kiev',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const nowMs=()=>{const t=Deno.env.get('TEST_NOW');return t?Date.parse(t):Date.now()};
+const nowMs=()=>{const t=E('TEST_NOW');return t?Date.parse(t):Date.now()};
 function kyiv(){const p={};kf.formatToParts(new Date(nowMs())).forEach(x=>{p[x.type]=x.value});return{ds:p.year+'-'+p.month+'-'+p.day,m:+p.hour*60+ +p.minute,s:+p.second}}
 class KDate extends Date{constructor(...a){if(a.length)super(...a);else{const k=kyiv(),q=k.ds.split('-').map(Number);super(q[0],q[1]-1,q[2],Math.floor(k.m/60),k.m%60,k.s)}}}
 
@@ -165,6 +166,6 @@ async function setup(origin){const me=await tg('getMe');if(!me)return'Токен
 const seen=new Set();
 export async function handler(req){const url=new URL(req.url);
  if(url.pathname==='/tg'&&req.method==='POST'){if(!TOKEN||req.headers.get('x-telegram-bot-api-secret-token')!==await db.hex('hook:'+TOKEN))return new Response('no',{status:403});const up=await req.json().catch(()=>null);if(up&&!seen.has(up.update_id)){seen.add(up.update_id);if(seen.size>500)seen.delete(seen.values().next().value);try{await onUpdate(up)}catch(e){console.error(e)}}return new Response('ok')}
+ if(url.pathname==='/tick'){if(!TOKEN||req.headers.get('x-tick')!==await db.hex('hook:'+TOKEN))return new Response('no',{status:403});await tick();return new Response('ok')}
  if(url.pathname!=='/')return new Response('',{status:404});
- const msg=TOKEN?await setup('https://'+url.host):'Не задан токен. Добавь переменную BOT_TOKEN в настройках приложения Deno.';return new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Помощник 2043</title><body style="font:18px/1.5 system-ui;max-width:32em;margin:15vh auto;padding:0 20px"><h1 style="font-size:24px">Помощник 2043</h1><p>'+esc(msg)+'</p></body></html>',{headers:{'content-type':'text/html; charset=utf-8'}})}
-if(!Deno.env.get('TEST_FS')){Deno.cron('napominaniya','* * * * *',async()=>{try{await tick()}catch(e){console.error('tick',e)}});Deno.serve(handler)}
+ const msg=TOKEN?await setup(E('URL')||'https://'+url.host):'Не задан токен. Добавь переменную BOT_TOKEN в настройках сайта Netlify и запусти Deploy ещё раз.';return new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Помощник 2043</title><body style="font:18px/1.5 system-ui;max-width:32em;margin:15vh auto;padding:0 20px"><h1 style="font-size:24px">Помощник 2043</h1><p>'+esc(msg)+'</p></body></html>',{headers:{'content-type':'text/html; charset=utf-8'}})}

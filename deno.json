@@ -1,4 +1,0 @@
-{
-  "unstable": ["cron"],
-  "deploy": { "runtime": { "type": "dynamic", "entrypoint": "./bot/main.js" } }
-}

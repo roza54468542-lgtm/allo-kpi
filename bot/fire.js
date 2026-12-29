@@ -1,6 +1,6 @@
 // Доступ к базе приложения. Бот входит под своим аккаунтом, пароль получается из токена бота и нигде не хранится.
 const CFG={key:'AIzaSyAiZoHIOZ9cuhiMOiviHAhdpdvr9MptHuM',project:'allo-kpi'};
-const E=k=>Deno.env.get(k)||'';
+const E=k=>process.env[k]||'';
 const AUTH=()=>(E('TEST_AUTH')||'https://identitytoolkit.googleapis.com')+'/v1/accounts:',BASE=()=>(E('TEST_FS')||'https://firestore.googleapis.com')+'/v1/projects/'+CFG.project+'/databases/(default)/documents';
 let tok=null;
 async function hex(s){const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));return [...b].map(x=>x.toString(16).padStart(2,'0')).join('')}

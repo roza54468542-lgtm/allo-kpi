@@ -3,6 +3,7 @@ import {makeCore} from './core.js';
 import {initCanvas,newCanvas,newEl,draw,pdf} from './canvas.js';
 import {decode} from './lib/jpeg.js';
 import * as db from './fire.js';
+import {isTk,parseTk} from './tk.js';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 
 const E=k=>process.env[k];
@@ -19,7 +20,7 @@ class KDate extends Date{constructor(...a){if(a.length)super(...a);else{const k=
 /* ---------- Telegram ---------- */
 async function tg(m,p={},file){let body,headers={};if(file){body=new FormData();for(const k in p)body.append(k,typeof p[k]==='object'?JSON.stringify(p[k]):String(p[k]));body.append(file.field,new Blob([file.data],{type:file.type}),file.name)}else{body=JSON.stringify(p);headers={'Content-Type':'application/json'}}
  for(let i=0;;i++){const r=await fetch(API+'/bot'+TOKEN+'/'+m,{method:'POST',body,headers});const j=await r.json().catch(()=>({ok:false}));if(j.ok)return j.result;const w=j.parameters&&j.parameters.retry_after;if(w&&w<8&&!i){await new Promise(q=>setTimeout(q,w*1000));continue}if(/not modified/.test(j.description||''))return null;console.error('tg',m,j.error_code,j.description);return null}}
-const kb=rows=>({inline_keyboard:rows.map(r=>r.map(b=>b[2]===2?{text:b[0],web_app:{url:b[1]}}:b[2]?{text:b[0],url:b[1]}:{text:b[0],callback_data:b[1]}))});
+const kb=rows=>({inline_keyboard:rows.map(r=>r.map(b=>b[2]===3?{text:b[0],copy_text:{text:b[1]}}:b[2]===2?{text:b[0],web_app:{url:b[1]}}:b[2]?{text:b[0],url:b[1]}:{text:b[0],callback_data:b[1]}))});
 const say=(id,text,rows,extra)=>tg('sendMessage',{chat_id:id,text,parse_mode:'HTML',link_preview_options:{is_disabled:true},...(rows?{reply_markup:kb(rows)}:{}),...extra});
 const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
 async function getFile(fid){const f=await tg('getFile',{file_id:fid});if(!f)throw new Error('file');const r=await fetch(API+'/file/bot'+TOKEN+'/'+f.file_path);if(!r.ok)throw new Error('file');return new Uint8Array(await r.arrayBuffer())}
@@ -118,7 +119,9 @@ class Chat{
  async phSave(mid){const st=await this.getSt();if(st.w!=='ph'||!st.b)return this.say(this.t('Этот черновик уже сохранён или устарел.','Цю чернетку вже збережено або вона застаріла.'));await this.st({});await tg('editMessageReplyMarkup',{chat_id:this.id,message_id:mid});const {c}=await this.phDraft(st,false);c.scAct({k:'dsave'});await c.flush();this.fail(c);return this.say('✅ '+this.t('График сохранён.','Графік збережено.')+(st.b<c.dim(st.ym)||st.a>1?' '+this.t('Если остальные числа на другом фото, пришли его тоже.','Якщо решта чисел на іншому фото, надішли його теж.'):''),[[['🖼 '+this.mon(c,st.ym),'sp:'+st.ym]]])}
 
  more(){return this.say(this.t('Напоминания приходят только в твою смену, с 09:00 до 19:00.','Нагадування приходять лише у твою зміну, з 09:00 до 19:00.'),[[[this.t('📱 Открыть приложение здесь','📱 Відкрити застосунок тут'),APP,2]],[[this.t('🌍 Открыть в браузере','🌍 Відкрити в браузері'),APP,1]],[['🌐 '+(this.uk?'Русский язык':'Українська мова'),'lg:'+(this.uk?'ru':'uk')]]])}
- hello(){return this.say(this.t('Привет! Я помощник магазина.\n\n📊 показываю план и прогноз\n➕ записываю продажи: кнопками или текстом <code>Іван мнп 2</code>\n📎 читаю отчёт Excel и фото графика, просто пришли файл\n✅ напоминаю об обязательных делах','Привіт! Я помічник магазину.\n\n📊 показую план і прогноз\n➕ записую продажі: кнопками або текстом <code>Іван мнп 2</code>\n📎 читаю звіт Excel і фото графіка, просто надішли файл\n✅ нагадую про обов’язкові справи'),null,this.menu())}
+ tk(s){const r=parseTk(s);if(!r.seen)return this.say(this.t('После слова «ТК» напиши цифры, например:','Після слова «ТК» напиши цифри, наприклад:')+'\n<code>Тк\nМегого 1047 Нкп 2 вф Мнп 1 кс Арх 5000</code>'+(r.bad.length?'\n\n⚠️ '+this.t('Не понял: ','Не зрозумів: ')+esc(r.bad.join(', ')):''));
+  return this.say('<pre>'+esc(r.text)+'</pre>'+(r.bad.length?'\n⚠️ '+this.t('Не понял и не добавил: ','Не зрозумів і не додав: ')+esc(r.bad.join(', ')):''),r.text.length<=256?[[[this.t('📋 Скопировать','📋 Скопіювати'),r.text,3]]]:null)}
+ hello(){return this.say(this.t('Привет! Я помощник магазина.\n\n📊 показываю план и прогноз\n➕ записываю продажи: кнопками или текстом <code>Іван мнп 2</code>\n🧾 собираю отчёт ТК: <code>Тк Мегого 1047 Нкп 2 вф</code>\n📎 читаю отчёт Excel и фото графика, просто пришли файл\n✅ напоминаю об обязательных делах','Привіт! Я помічник магазину.\n\n📊 показую план і прогноз\n➕ записую продажі: кнопками або текстом <code>Іван мнп 2</code>\n🧾 складаю звіт ТК: <code>Тк Мегого 1047 Нкп 2 вф</code>\n📎 читаю звіт Excel і фото графіка, просто надішли файл\n✅ нагадую про обов’язкові справи'),null,this.menu())}
 }
 
 /* ---------- входящие сообщения ---------- */
@@ -139,6 +142,7 @@ export async function onUpdate(up){const q=up.callback_query,m=up.message,from=(
   if(m.document){const n=(m.document.file_name||'').toLowerCase();if((m.document.file_size||0)>19e6)return h.say(h.t('Файл больше 20 МБ, Telegram не отдаёт такие ботам.','Файл більший за 20 МБ, Telegram не віддає такі ботам.'));if(/\.(xlsx|xlsm|csv)$/.test(n))return await h.report(m.document);if(/\.jpe?g$/.test(n)||m.document.mime_type==='image/jpeg')return await h.photo(m.document.file_id);return h.say(h.t('Пока читаю отчёт Excel (.xlsx) и фото графика (JPEG). Скрины и PDF с цифрами пока не умею.','Поки читаю звіт Excel (.xlsx) і фото графіка (JPEG). Скріни та PDF із цифрами поки не вмію.'))}
   if(m.photo)return await h.photo(m.photo.at(-1).file_id);
   const t=(m.text||'').trim();if(!t)return h.say(h.t('Такое пока не читаю.','Таке поки не читаю.'));if(/^\/start/.test(t)){if(!u.hi)await db.update('botusers/'+h.id,{hi:true});return h.hello()}
+  if(isTk(t))return await h.tk(t);
   const k=Object.keys(MENU).find(x=>MENU[x].includes(t));if(k)return await({plan:()=>h.plan(),ppl:()=>h.people(),add:()=>h.add(),sc:()=>h.sched(),tk:()=>h.tasks(),nt:()=>h.notes(),more:()=>h.more()}[k])();return await h.text(t)
  }catch(e){console.error(e);await h.say(h.t('Что-то пошло не так, запись могла не сохраниться. Попробуй ещё раз.','Щось пішло не так, запис міг не зберегтися. Спробуй ще раз.'))}}
 
